@@ -10,7 +10,10 @@ import httpx
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 
-from .pipeline import process
+from .llm.client import targets_from_env
+from .llm.ratelimit import Breaker
+from .llm.reader import LLMReader
+from .pipeline import process, rules_reader
 from .tools import ToolsClient
 
 TRACES: "OrderedDict[str, dict]" = OrderedDict()  # recent traces for the cockpit (SQLite later)
@@ -20,6 +23,9 @@ MAX_TRACES = 500
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     app.state.http = httpx.AsyncClient(limits=httpx.Limits(max_connections=50))
+    app.state.breaker = Breaker()
+    targets = targets_from_env()
+    app.state.reader = LLMReader(app.state.http, app.state.breaker, targets) if targets else rules_reader
     yield
     await app.state.http.aclose()
 
@@ -28,8 +34,11 @@ app = FastAPI(title="Service desk agent", lifespan=lifespan)
 
 
 @app.get("/health")
-async def health():
-    return {"status": "ok"}
+async def health(request: Request):
+    reader = request.app.state.reader
+    return {"status": "ok", "reader": "llm" if isinstance(reader, LLMReader) else "rules-only",
+            "targets": [t.name for t in getattr(reader, "targets", [])],
+            "breaker_open": request.app.state.breaker.status()}
 
 
 @app.post("/process")
@@ -39,7 +48,7 @@ async def process_thread(request: Request):
     except ValueError:
         return JSONResponse({"error": "body must be a JSON thread"}, status_code=400)
     tools = ToolsClient(os.getenv("MOCK_TOOLS_URL", "http://localhost:8081"), request.app.state.http)
-    ticket, trace = await process(thread, tools)
+    ticket, trace = await process(thread, tools, request.app.state.reader)
     TRACES[trace["trace_id"]] = trace
     while len(TRACES) > MAX_TRACES:
         TRACES.popitem(last=False)
@@ -50,3 +59,9 @@ async def process_thread(request: Request):
 async def get_trace(trace_id: str):
     t = TRACES.get(trace_id)
     return t if t else JSONResponse({"error": "not found"}, status_code=404)
+
+
+@app.get("/api/traces")
+async def list_traces(thread_id: str | None = None, limit: int = 50):
+    items = [t for t in reversed(TRACES.values()) if not thread_id or t.get("thread_id") == thread_id]
+    return items[:limit]

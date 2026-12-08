@@ -2,6 +2,8 @@
 
 Every rule here is a general policy from docs/LABELLING_POLICY.md (never a per-thread hack),
 so each one can be unit-tested and defended on its own."""
+import os
+import re
 from dataclasses import dataclass
 from datetime import date
 
@@ -38,15 +40,24 @@ def escalation(ext: Extraction, customer_texts: list[str]) -> tuple[str, str | N
         found.setdefault("legal_threat", q)
     if q := guards.safety_quote(customer_texts):
         found.setdefault("safety_risk", q)
+    if os.getenv("ANGER_CAPS_NET") == "1" and (q := guards.caps_rage_quote(customer_texts)):
+        found.setdefault("angry", q)  # experiment, off by default (grilling Q7 chose no anger net)
     for reason in ESC_PRIORITY:
         if reason in found:
             return reason, found[reason]
     return "none", None
 
 
-def mood(ext: Extraction, esc_reason: str) -> str:
+POSITIVE_CUES = re.compile(
+    r"thank|thx|thnx|shukriya|dhanyavaa?d|धन्यवाद|शुक्रिया|great|superb|excellent|awesome|amazing|"
+    r"wonderful|perfect|happy|khush|खुश|badhiya|बढ़िया|mast\b|love|nice|accha laga|अच्छा लगा|🙏", re.I)
+
+
+def mood(ext: Extraction, esc_reason: str, customer_texts: list[str] = ()) -> str:
     if esc_reason in ("angry", "legal_threat"):
         return "angry"
+    if ext.mood == "positive" and not any(POSITIVE_CUES.search(t) for t in customer_texts):
+        return "neutral"  # policy: positive needs an explicit thank-you/happiness; emojis alone are neutral
     return "frustrated" if ext.mood == "angry" else ext.mood
 
 
@@ -63,11 +74,12 @@ def urgency(ext: Extraction, now: date, escalated: bool, insurance_expiry: str |
         return "high"
     if ext.intent == "cancel" or ext.reschedule_without_date:
         return "low"
-    d = parse_date(ext.slot.date if ext.slot else None) or parse_date(ext.deadline_date)
+    d = parse_date(ext.slot.date if ext.slot else None)
     if d is None and ext.deadline_kind == "today":
         return "high"
     if d is None and ext.deadline_kind == "this_week":
-        return "medium"
+        return "medium"   # "is hafte" is medium by policy, whatever date a model attaches to it
+    d = d or parse_date(ext.deadline_date)
     if d is None and ext.intent == "insurance_renewal":
         d = parse_date(insurance_expiry)
     if d is None:

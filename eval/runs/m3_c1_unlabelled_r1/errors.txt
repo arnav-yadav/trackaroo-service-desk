@@ -1,0 +1,11 @@
+D061: mood neutral!=frustrated
+D064: intent complaint!=pickup_drop
+D066: needs_human (abstain ok=True)
+D068: needs_human (abstain ok=True)
+D071: requested_slot None!={'date': '2027-01-26', 'window': 'evening'}; booking ('not_needed', None)!=('booked', 'S0126E')
+D081: urgency high!=medium
+D082: urgency low!=medium; requested_slot None!={'date': '2027-01-16', 'window': 'morning'}; booking ('not_needed', None)!=('awaiting_customer', None)
+D084: mood positive!=neutral
+D090: mood neutral!=frustrated
+D091: urgency low!=medium; requested_slot None!={'date': '2027-01-16', 'window': 'evening'}; booking ('not_needed', None)!=('awaiting_customer', None)
+D100: mood neutral!=frustrated

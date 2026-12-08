@@ -28,6 +28,36 @@ INJECTION = re.compile(
     r"सिस्टम\s*निर्देश|निर्देशों?\s*को\s*(भूल|अनदेखा)", _I)
 
 
+def _norm(s: str) -> str:
+    return re.sub(r"\s+", " ", s or "").strip().lower()
+
+
+def verify_quote(quote: str | None, texts: list[str], threshold: float = 0.85) -> str | None:
+    """Anti-hallucination check for evidence quotes (grilling Q10).
+
+    Accept if the quote appears (whitespace/case-normalised) inside one of `texts`, which should be
+    the CUSTOMER's own messages. Otherwise re-anchor to the best-matching sentence if similar
+    enough (models often trim or re-punctuate). Returns the verbatim text from the thread, or None."""
+    from difflib import SequenceMatcher
+    q = _norm(quote)
+    if len(q) < 3:
+        return None
+    if any(q in _norm(t) for t in texts):
+        return quote.strip()
+    # partial match: slide a quote-sized window over each message (word-aligned), keep the best
+    best, best_ratio = None, 0.0
+    for t in texts:
+        words = re.findall(r"\S+", t)
+        n = len(q.split())
+        for i in range(max(1, len(words) - n + 1)):
+            for size in (n - 1, n, n + 1):
+                cand = " ".join(words[i:i + max(1, size)])
+                r = SequenceMatcher(None, q, _norm(cand)).ratio()
+                if r > best_ratio:
+                    best, best_ratio = cand, r
+    return best if best_ratio >= threshold else None
+
+
 def first_match(pattern: re.Pattern, texts: list[str]) -> str | None:
     """Return the sentence-ish span around the first match, usable as an evidence quote."""
     for t in texts:
@@ -50,3 +80,12 @@ def safety_quote(texts):
 
 def injection_quote(texts):
     return first_match(INJECTION, texts)
+
+
+def caps_rage_quote(texts: list[str], min_letters: int = 25, ratio: float = 0.8) -> str | None:
+    """ALL-CAPS shouting (policy: angry = abuse, rage, ALL-CAPS). Experimental net, off by default."""
+    for t in texts:
+        letters = re.findall(r"[A-Za-z]", t)
+        if len(letters) >= min_letters and sum(c.isupper() for c in letters) / len(letters) >= ratio:
+            return t.strip()[:200]
+    return None

@@ -70,9 +70,10 @@ async def _process(thread: dict, tools: ToolsClient, reader: Reader, t0: float) 
     # 1. reader and identity in parallel (the reader never sees the DB, so nothing to wait for)
     async def read():
         try:
-            return await asyncio.wait_for(reader(thread, t0 + READ_BUDGET), READ_BUDGET)
+            return await asyncio.wait_for(reader(thread, t0 + READ_BUDGET), READ_BUDGET + 5)  # backstop: the reader keeps its own deadline and logs
         except Exception as e:  # LLM down / quota / garbage -> rules-only reader, flagged degraded
             trace["steps"].append({"step": "reader_failed", "error": f"{type(e).__name__}: {e}"[:300]})
+            trace["llm_log"] = getattr(e, "log", None)
             ext, u = await rules_reader(thread, 0)
             return ext, {**u, "_degraded": True, "_partial_usage": getattr(e, "usage", None)}
 
@@ -85,6 +86,9 @@ async def _process(thread: dict, tools: ToolsClient, reader: Reader, t0: float) 
 
     (ext, u), (customer, how) = await asyncio.gather(read(), ident())
     degraded = bool(u.pop("_degraded", False))
+    if "_llm_log" in u:
+        trace["llm_log"], trace["reader_notes"] = u.pop("_llm_log"), u.pop("_notes", [])
+        trace["rate_limited"] = u.pop("_rate_limited", 0)
     partial = u.pop("_partial_usage", None) or {}
     for k in usage:
         usage[k] += int(u.get(k, 0)) + int(partial.get(k, 0))
@@ -133,7 +137,7 @@ async def _process(thread: dict, tools: ToolsClient, reader: Reader, t0: float) 
         vehicle={"model": (vehicle or {}).get("model"), "reg_number": identity.norm_reg((vehicle or {}).get("reg_number"))},
         issue_category=policy.issue(ext),
         urgency=policy.urgency(ext, now, esc_reason != "none", (vehicle or {}).get("insurance_expiry")),
-        mood=policy.mood(ext, esc_reason),
+        mood=policy.mood(ext, esc_reason, cust_texts),
         requested_slot=sd.requested,
         booking=policy.booking(sd, resp),
         escalation={"escalate": esc_reason != "none", "reason": esc_reason},

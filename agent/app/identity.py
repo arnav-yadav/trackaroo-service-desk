@@ -129,11 +129,20 @@ def choose_vehicle(customer: dict | None, thread: dict, intent: str, now: date,
     for c in cars:
         if norm_reg(c["reg_number"]) in regs:
             return c, "reg mentioned"
-    named = [canonical_model(m) for m in llm_models] if llm_models else models_in_text(texts)
+    rule_named = models_in_text(texts)  # negation-aware ("Baleno nahi, Punch hi" -> Punch)
+    named = [canonical_model(m) for m in llm_models] if llm_models else rule_named
     owned = [c for c in cars if c["model"] in named]
+    if len(owned) > 1:  # several owned cars mentioned: keep the ones not negated in the text
+        kept = [c for c in owned if c["model"] in rule_named]
+        owned = kept or owned
     if owned:
-        owned.sort(key=lambda c: named.index(c["model"]))
-        return owned[-1], "model mentioned"
+        if len(owned) > 1 and llm_models:   # the reader lists the car in focus first
+            owned.sort(key=lambda c: named.index(c["model"]))
+            return owned[0], "model mentioned (reader order)"
+        if len(owned) > 1:
+            owned.sort(key=lambda c: rule_named.index(c["model"]))
+            return owned[-1], "model mentioned (last)"
+        return owned[0], "model mentioned"
     if intent in ("status_query", "complaint"):
         with_job = [c for c in cars if c.get("open_job")]
         if len(with_job) == 1:

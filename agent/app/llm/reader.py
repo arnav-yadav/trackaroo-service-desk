@@ -1,0 +1,137 @@
+"""LLM reader: one structured call per thread -> validated Extraction.
+
+Validation layers (each can be explained on its own):
+1. JSON schema mode at the provider + Pydantic parsing here.
+2. Evidence: lead quotes must match a CUSTOMER message (dealer text can't create a lead);
+   unverifiable leads are dropped. Injection quotes must match some customer-sent text.
+3. Dates: the model's slot date is cross-checked with deterministic rules against the date of
+   the message it came from, and corrected only on a certain contradiction.
+4. One repair call (only if time allows) when the output doesn't parse; otherwise the caller
+   falls back to the rules-only reader."""
+import time
+from datetime import date, datetime
+
+import httpx
+
+from .. import dates, guards
+from ..extraction import Extraction, SlotAsk
+from .client import LLMError, Usage, chat, targets_from_env
+from .prompt import SCHEMA, build_messages
+from .ratelimit import Breaker
+
+ENUMS = {k: set(v.get("enum", [])) - {None} for k, v in SCHEMA["properties"].items() if "enum" in v}
+
+
+def _msg_date_for(phrase: str | None, thread: dict, now: date) -> date:
+    """The date of the latest customer message containing (part of) the slot phrase."""
+    if phrase:
+        p = phrase.strip().lower()[:25]
+        for m in reversed(thread.get("messages") or []):
+            if m.get("sender") == "customer" and p and p in (m.get("text") or "").lower():
+                try:
+                    return datetime.fromisoformat(m["ts"]).date()
+                except (KeyError, ValueError):
+                    break
+    for m in reversed(thread.get("messages") or []):
+        if m.get("sender") == "customer":
+            try:
+                return datetime.fromisoformat(m["ts"]).date()
+            except (KeyError, ValueError):
+                pass
+    return now
+
+
+def to_extraction(raw: dict, thread: dict, notes: list) -> Extraction:
+    missing = [k for k in SCHEMA["required"] if k not in raw]
+    if missing:
+        raise ValueError(f"missing fields: {missing}")
+    for k, allowed in ENUMS.items():
+        if raw.get(k) is not None and raw[k] not in allowed:
+            raise ValueError(f"{k}={raw[k]!r} not in {sorted(allowed)}")
+    msgs = thread.get("messages") or []
+    cust = [m["text"] for m in msgs if m.get("sender") == "customer" and m.get("type") != "forwarded"]
+    cust_all = [m["text"] for m in msgs if m.get("sender") == "customer"]
+    try:
+        now = datetime.fromisoformat(thread["now"]).date()
+    except (KeyError, ValueError, TypeError):
+        now = date(2027, 1, 12)
+
+    # evidence checks
+    lead_quotes = [v for q in (raw.get("lead_quotes") or []) if (v := guards.verify_quote(q, cust))]
+    lead = raw.get("lead", "none") if lead_quotes else "none"
+    if raw.get("lead", "none") != "none" and not lead_quotes:
+        notes.append(f"lead {raw.get('lead')} dropped: no verifiable customer quote")
+    inj_q = guards.verify_quote(raw.get("injection_quote"), cust_all) if raw.get("injection") else None
+    injection = bool(raw.get("injection")) and (inj_q is not None or bool(guards.injection_quote(cust_all)))
+    if raw.get("injection") and not injection:
+        notes.append("injection claim dropped: quote not found in customer text")
+    esc_q = guards.verify_quote(raw.get("escalation_quote"), cust) or raw.get("escalation_quote")
+
+    # slot + date cross-check
+    slot = None
+    if raw.get("slot_phrase") or raw.get("slot_date"):
+        phrase = raw.get("slot_phrase") or ""
+        msg_day = _msg_date_for(phrase, thread, now)
+        llm_d = None
+        try:
+            llm_d = date.fromisoformat(raw["slot_date"]) if raw.get("slot_date") else None
+        except ValueError:
+            pass
+        d, note = dates.check_date(phrase, llm_d, msg_day)
+        if note.startswith("rule"):
+            notes.append(f"slot date {llm_d} -> {d} ({note})")
+        window = raw.get("slot_window")
+        rule_w = dates.window_from_text(phrase)
+        if window is None and rule_w:
+            window = rule_w
+            notes.append(f"slot window filled by rule: {rule_w}")
+        slot = SlotAsk(phrase=phrase or "?", date=d.isoformat() if d else None, window=window)
+
+    return Extraction(
+        intent=raw["intent"], issue_category=raw["issue_category"], mood=raw["mood"],
+        esc_quote=esc_q, esc_reason=raw["escalation"],
+        lead_quotes=lead_quotes, lead_interest=lead,
+        inj_quote=inj_q, injection=injection,
+        slot=slot, reschedule_without_date=bool(raw.get("reschedule_without_date")),
+        deadline_date=raw.get("deadline_date") if _iso(raw.get("deadline_date")) else None,
+        deadline_kind=raw.get("deadline_kind") or "none",
+        regs_mentioned=[r for r in (raw.get("vehicle_regs") or []) if isinstance(r, str)][:3],
+        models_mentioned=[m for m in (raw.get("vehicle_models") or []) if isinstance(m, str)][:3],
+        self_name=raw.get("customer_name"), source="llm")
+
+
+def _iso(s) -> bool:
+    try:
+        date.fromisoformat(s)
+        return True
+    except (TypeError, ValueError):
+        return False
+
+
+class LLMReader:
+    def __init__(self, http: httpx.AsyncClient, breaker: Breaker | None = None, targets=None):
+        self.http = http
+        self.breaker = breaker or Breaker()
+        self.targets = targets if targets is not None else targets_from_env()
+
+    async def __call__(self, thread: dict, deadline: float) -> tuple[Extraction, dict]:
+        usage, log, notes = Usage(), [], []
+        messages = build_messages(thread)
+        try:
+            raw = await chat(self.http, self.targets, messages, SCHEMA, deadline, usage, self.breaker, log)
+            try:
+                ext = to_extraction(raw, thread, notes)
+            except (ValueError, TypeError) as e:
+                if deadline - time.monotonic() < 40:
+                    raise LLMError(f"invalid output, no time to repair: {e}", kind="bad_output")
+                repair = messages + [{"role": "assistant", "content": str(raw)[:3000]},
+                                     {"role": "user", "content": f"That JSON was invalid: {e}. Return the corrected JSON object only."}]
+                raw = await chat(self.http, self.targets, repair, SCHEMA, deadline, usage, self.breaker, log)
+                ext = to_extraction(raw, thread, notes)
+                notes.append("repaired once")
+        except Exception as e:
+            err = LLMError(str(e)) if not isinstance(e, LLMError) else e
+            err.usage = usage.public()      # tokens already spent still get reported
+            err.log = log
+            raise err
+        return ext, {**usage.public(), "_llm_log": log, "_notes": notes, "_rate_limited": usage.rate_limited}
