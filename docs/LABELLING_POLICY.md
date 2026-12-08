@@ -46,6 +46,8 @@ This is how a thread becomes a ticket. It is derived from `schema/ticket.schema.
   - body_paint (scratch, dent);
   - noise_vibration;
   - other (cleanliness, stains, a missed wash).
+- A noise from a **named** component maps to that component ("brake se awaaz" → brakes, AC compressor noise → ac). `noise_vibration` is only for noises with an unknown source.
+- A complaint about a delayed or failed job maps to that job's fault category (an AC job → ac).
 - These are `none` unless the customer reports a new fault with the car:
   - reschedule, cancel, status_query, payment_query, insurance_renewal;
   - billing, theft or missing items;
@@ -56,14 +58,15 @@ This is how a thread becomes a ticket. It is derived from `schema/ticket.schema.
 2. Find the effective date:
    - the requested slot date, even if the slot is full or on a Sunday;
    - else a date the customer gave without a window;
-   - else a deadline the customer states ("kal tak chahiye", "weekend pe trip");
+   - else a deadline the customer states ("kal tak chahiye", "weekend pe trip", "Monday tak bata dena": a deadline for a reply counts too);
+   - else a stated deadline kind (rule 3);
    - else, for insurance, the DB expiry.
 
    Compute days = effective date minus the date of `now`:
    - 0–1 days (or already passed) → `high`;
    - 2–6 days → `medium`;
    - 7 days or more → `low`.
-3. "Is hafte" or "this week" with no exact date → `medium`. "Aaj hi" or "today" → `high`. "Koi jaldi nahi", or no time pressure → `low`.
+3. (Checked before the insurance DB expiry: a customer's own deadline beats the DB.) "Is hafte" or "this week" with no exact date → `medium`. "Aaj hi" or "today" → `high`. "Koi jaldi nahi", or no time pressure → `low`.
 4. A cancel → `low`. A reschedule with no new date → `low`.
 5. A deadline only the *dealer* stated, which the customer merely accepts → `low`. If the customer asserts the deadline themselves ("Wednesday pakka kar dena"), count it.
 
@@ -72,7 +75,7 @@ This is how a thread becomes a ticket. It is derived from `schema/ticket.schema.
 
   **Rule:** mood is `angry` **if and only if** the escalation reason is `angry` or `legal_threat`.
 - `frustrated`: annoyed but polite; a repeated chase; disappointment; scared but polite (safety cases).
-- `positive`: only an explicit thank-you or happiness ("thank you!", "bahut badhiya hui"). An emoji alone does not count.
+- `positive`: only gratitude or happiness about something done ("Superb, thank you!", "service bahut badhiya hui"). A perfunctory sign-off on a request ("pls send link, thanks", "thx") is **not** positive, and an emoji alone does not count.
 - `neutral`: everything else. "Yaar", 😅 and 🙁 are neutral.
 
 ## requested_slot and booking
@@ -93,6 +96,8 @@ This is how a thread becomes a ticket. It is derived from `schema/ticket.schema.
 - **booking.status:**
   - `booked`: the final requested slot exists and has capacity in the DB, whatever the dealer said. `slot_id` is `S{MMDD}{M|A|E}`.
   - `awaiting_customer`: the customer asked for a slot, but it is full, on a Sunday, out of range, has no window, or (for a reschedule) has no new date. `slot_id` is null. **Never book an alternative.**
+  - A pickup **or a drop** (delivering a ready car) at a date and window follows the same slot rule.
+  - A two-car owner with a clear slot is still booked; needs_human covers the unknown vehicle.
   - `not_needed`: no slot was asked for (includes cancel, status, payment, insurance, complaint without a booking).
 
 ## escalation
