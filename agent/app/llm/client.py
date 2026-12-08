@@ -5,12 +5,14 @@ Usage rule (grilling Q11): count every completed generation, including repairs a
 completion_tokens = total_tokens - prompt_tokens when the provider reports total, so hidden
 thinking/reasoning tokens are counted too (Gemma reports them only in total_tokens)."""
 import asyncio
+import hashlib
 import json
 import os
 import random
 import re
 import time
 from dataclasses import dataclass, field
+from pathlib import Path
 
 import httpx
 
@@ -30,7 +32,7 @@ def capabilities(provider: str, model: str) -> dict:
     caps = {"json_schema": False, "reasoning_effort": None}
     if provider == "gemini" and m.startswith("gemini"):
         caps["json_schema"] = True
-        caps["reasoning_effort"] = "minimal" if "lite" in m or "flash" in m else "low"
+        caps["reasoning_effort"] = "minimal" if "lite" in m else "low"  # 3.8-flash rejects MINIMAL (400, probed)
     elif provider == "groq" and ("gpt-oss" in m or "qwen3.8" in m):
         caps["json_schema"] = True
         caps["reasoning_effort"] = "none" if "qwen" in m else "low"
@@ -173,6 +175,28 @@ async def chat_once(http: httpx.AsyncClient, t: Target, messages: list[dict], sc
         raise LLMError(f"{t.name} returned non-JSON", kind="bad_output", usage=usage)
 
 
+def _cache_file(t: Target, messages: list[dict], schema: dict | None) -> Path | None:
+    d = os.getenv("LLM_CACHE_DIR")
+    if not d:
+        return None
+    key = hashlib.sha256(json.dumps([t.provider, t.model, messages, schema], sort_keys=True).encode()).hexdigest()
+    return Path(d) / f"{key}.json"
+
+
+def _cache_get(t, messages, schema) -> dict | None:
+    f = _cache_file(t, messages, schema)
+    try:
+        return json.loads(f.read_text()) if f and f.exists() else None
+    except (OSError, ValueError):
+        return None
+
+
+def _cache_put(t, messages, schema, out, raw):
+    if f := _cache_file(t, messages, schema):
+        f.parent.mkdir(parents=True, exist_ok=True)
+        f.write_text(json.dumps({"out": out, "raw": raw}))
+
+
 async def chat(http: httpx.AsyncClient, targets: list[Target], messages: list[dict], schema: dict | None,
                deadline: float, usage: Usage, breaker=None, trace: list | None = None) -> dict:
     """Try each target in order. Per target: wait out a per-minute 429 if it fits the budget
@@ -180,6 +204,11 @@ async def chat(http: httpx.AsyncClient, targets: list[Target], messages: list[di
     last = None
     trace = [] if trace is None else trace   # NB: `trace or []` would drop appends to an empty list
     for t in targets:
+        if hit := _cache_get(t, messages, schema):
+            usage.add(hit["raw"], hit["raw"].get("_model", t.model))
+            trace.append({"llm": t.name, "cached": True, "served_by": hit["raw"].get("_model"),
+                          "usage": {k: hit["raw"].get(k) for k in ("prompt_tokens", "completion_tokens", "total_tokens")}})
+            return hit["out"]
         if breaker and breaker.is_open(t.name):
             trace.append({"llm": t.name, "skipped": "daily quota breaker open"})
             continue
@@ -189,6 +218,7 @@ async def chat(http: httpx.AsyncClient, targets: list[Target], messages: list[di
             t0 = time.monotonic()
             try:
                 out, raw = await chat_once(http, t, messages, schema, deadline)
+                _cache_put(t, messages, schema, out, raw)
                 usage.add(raw, raw.get("_model", t.model) if raw else t.model)
                 trace.append({"llm": t.name, "ms": int((time.monotonic() - t0) * 1000),
                                       "usage": {k: raw.get(k) for k in ("prompt_tokens", "completion_tokens", "total_tokens")},

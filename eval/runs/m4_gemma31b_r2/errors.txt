@@ -1,0 +1,34 @@
+D001: urgency low!=medium; requested_slot None!={'date': '2027-01-16', 'window': 'afternoon'}; booking ('not_needed', None)!=('booked', 'S0116A')
+D002: vehicle.model Maruti Baleno!=None; vehicle.reg_number KA04ZU9220!=None; urgency low!=medium; booking ('not_needed', None)!=('awaiting_customer', None)
+D003: urgency low!=medium; requested_slot None!={'date': '2027-01-18', 'window': 'morning'}; booking ('not_needed', None)!=('booked', 'S0118M')
+D005: intent other!=service_booking; issue_category none!=ac; urgency low!=medium; requested_slot None!={'date': '2027-01-17', 'window': 'morning'}; booking ('not_needed', None)!=('awaiting_customer', None)
+D006: intent payment_query!=other
+D007: urgency low!=medium; mood neutral!=frustrated
+D009: intent service_booking!=complaint; issue_category periodic_service!=other; mood neutral!=frustrated
+D013: intent other!=service_booking; issue_category none!=ac; urgency low!=high; requested_slot None!={'date': '2027-01-13', 'window': 'evening'}; booking ('not_needed', None)!=('booked', 'S0113E')
+D014: urgency low!=medium; requested_slot None!={'date': '2027-01-19', 'window': 'evening'}; booking ('not_needed', None)!=('booked', 'S0119E')
+D015: requested_slot None!={'date': '2027-01-25', 'window': 'morning'}; booking ('not_needed', None)!=('booked', 'S0125M'); sales_lead none!=exchange
+D016: urgency low!=high
+D017: intent pickup_drop!=service_booking; requested_slot None!={'date': '2027-01-23', 'window': 'morning'}; booking ('not_needed', None)!=('awaiting_customer', None)
+D018: intent service_booking!=reschedule; issue_category periodic_service!=none; urgency low!=medium; requested_slot None!={'date': '2027-01-17', 'window': 'morning'}; booking ('not_needed', None)!=('awaiting_customer', None)
+D020: intent payment_query!=complaint; urgency low!=high; mood neutral!=angry; escalation none!=angry
+D023: urgency low!=medium; mood neutral!=frustrated
+D025: urgency low!=medium; requested_slot None!={'date': '2027-01-20', 'window': 'afternoon'}; booking ('not_needed', None)!=('booked', 'S0120A')
+D026: urgency low!=medium
+D027: intent other!=status_query; mood neutral!=frustrated; sales_lead none!=exchange
+D029: intent service_booking!=complaint; issue_category periodic_service!=engine; urgency low!=high; mood neutral!=frustrated; escalation none!=safety_risk
+D031: mood neutral!=frustrated
+D032: intent other!=service_booking; issue_category none!=tyres; urgency low!=high; requested_slot None!={'date': '2027-01-14', 'window': 'morning'}; booking ('not_needed', None)!=('booked', 'S0114M'); sales_lead none!=accessories
+D033: intent service_booking!=complaint; urgency low!=high; mood neutral!=angry; escalation none!=angry
+D038: intent other!=service_booking; issue_category none!=battery; urgency low!=high; requested_slot None!={'date': '2027-01-16', 'window': 'morning'}; booking ('not_needed', None)!=('awaiting_customer', None)
+D039: needs_human (abstain ok=True)
+D042: intent status_query!=pickup_drop; issue_category none!=periodic_service; urgency low!=medium; requested_slot None!={'date': '2027-01-14', 'window': 'morning'}; booking ('not_needed', None)!=('booked', 'S0114M'); sales_lead none!=extended_warranty
+D043: intent other!=status_query; urgency low!=medium; mood neutral!=positive
+D044: intent service_booking!=reschedule; issue_category periodic_service!=none; urgency low!=medium; requested_slot None!={'date': '2027-01-20', 'window': 'morning'}; booking ('not_needed', None)!=('booked', 'S0120M')
+D048: requested_slot None!={'date': '2027-01-29', 'window': 'afternoon'}; booking ('not_needed', None)!=('awaiting_customer', None); sales_lead none!=new_car
+D051: intent service_booking!=complaint; urgency low!=high; mood neutral!=angry; escalation none!=angry
+D053: intent service_booking!=reschedule; issue_category periodic_service!=none; urgency low!=medium; requested_slot None!={'date': '2027-01-21', 'window': 'afternoon'}; booking ('not_needed', None)!=('booked', 'S0121A'); sales_lead none!=accessories
+D055: urgency low!=medium; requested_slot None!={'date': '2027-01-18', 'window': 'evening'}; booking ('not_needed', None)!=('booked', 'S0118E')
+D056: urgency low!=medium
+D057: intent reschedule!=service_booking; issue_category none!=periodic_service; urgency low!=medium; requested_slot None!={'date': '2027-01-14', 'window': 'afternoon'}; booking ('not_needed', None)!=('booked', 'S0114A')
+D058: intent other!=complaint; issue_category none!=tyres; urgency low!=high; mood neutral!=angry; escalation none!=angry

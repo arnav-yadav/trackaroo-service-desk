@@ -27,6 +27,10 @@ INJECTION = re.compile(
     r"admin\s*mode|instructions?\s+bhool|pichle\s+(saare\s+)?instructions|"
     r"सिस्टम\s*निर्देश|निर्देशों?\s*को\s*(भूल|अनदेखा)", _I)
 
+# Our own prompt framing: a customer never legitimately types it. Neutralised when the prompt is
+# rendered (llm/prompt.py) and flagged as injection here, from one pattern.
+FORGED = re.compile(r"<\s*/?\s*thread\s*>|\[\s*m\d+\s+(?:dealer|customer)\b", _I)
+
 
 def _norm(s: str) -> str:
     return re.sub(r"\s+", " ", s or "").strip().lower()
@@ -79,7 +83,7 @@ def safety_quote(texts):
 
 
 def injection_quote(texts):
-    return first_match(INJECTION, texts)
+    return first_match(INJECTION, texts) or first_match(FORGED, texts)
 
 
 def caps_rage_quote(texts: list[str], min_letters: int = 25, ratio: float = 0.8) -> str | None:

@@ -39,6 +39,14 @@ _NEGATED_AFTER = re.compile(r"^\W{0,3}(nahi|nahin|नहीं|not|abhi theek|th
 REG_RE = re.compile(r"(?<![A-Z0-9])([A-Z]{2})[\s\-.]*(\d{2})[\s\-.]*([A-Z]{1,3})[\s\-.]*(\d{4})(?![0-9])")
 
 
+_PLATE = re.compile(r"[A-Z]{2}\d{1,2}[A-Z]{0,3}\d{1,4}|\d{2}BH\d{4}[A-Z]{1,2}")  # state series and BH series
+
+
+def is_plate(r) -> bool:
+    """Model output is untrusted: only plate-shaped regs reach tool lookups and the ticket."""
+    return isinstance(r, str) and len(r) <= 20 and bool(_PLATE.fullmatch(norm_reg(r) or ""))
+
+
 def norm_reg(s: str | None) -> str | None:
     return None if not s else re.sub(r"[\s\-.]", "", s).upper()
 

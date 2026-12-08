@@ -99,6 +99,17 @@ def day_of_month(phrase: str, msg_date: date) -> date | None:
         return None
 
 
+def dates_named(text: str, msg_date: date) -> set[date]:
+    """Every date this text could name by our rules (generous: all weekdays, this and next week,
+    every clause's day of month). Used to ground a model-reported slot date in a trusted message."""
+    out = {relative_day(text, msg_date)}
+    out |= {day_of_month(c, msg_date) for c in re.split(r"[,.;!?\n]|\baur\b|\band\b", text or "")}
+    for wd, rx in enumerate(_WEEKDAY_RE):
+        if rx.search(text or ""):
+            out |= {next_weekday(msg_date, wd), next_weekday(msg_date, wd, True)}
+    return {d for d in out if d}
+
+
 def check_date(phrase: str, llm_date: date | None, msg_date: date) -> tuple[date | None, str]:
     """Return (date, note). Overrides the LLM only on a certain contradiction."""
     rel = relative_day(phrase, msg_date)

@@ -12,3 +12,6 @@ eval/cache/
 eval/runs/*/raw/
 .pytest_cache/
 .DS_Store
+
+# design skill working files (chrome profile, gate state)
+.taste-skill/

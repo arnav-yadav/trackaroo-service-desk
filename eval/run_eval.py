@@ -7,6 +7,7 @@ Writes eval/runs/<name>/{outputs/, score.json, errors.txt}. errors.txt lists eve
 mismatch for error analysis. Splits: dev_40 (tune), heldout_20 (milestones only), all (60),
 unlabelled (our 40 blind labels)."""
 import argparse
+import time
 import json
 import shutil
 import sys
@@ -66,6 +67,36 @@ def subset_score(outputs: Path, ids: list[str], tools: str | None) -> dict:
         return score(outputs, d, None)  # tools=None: server-side checks are global, done on the full run
 
 
+def save_traces(agent_url: str, ids: set[str], run_dir: Path, since: float) -> int | None:
+    """Which model served each thread, failovers, 429s, degraded threads (from the agent's trace API)."""
+    import requests
+    from collections import Counter
+    try:
+        traces = requests.get(agent_url.rsplit("/", 1)[0] + "/api/traces", params={"limit": 500}, timeout=10).json()
+    except Exception as e:
+        print(f"traces unavailable: {e}")
+        return None
+    latest = {}
+    for t in traces:                      # newest first: latest trace per thread, from THIS run only
+        if t.get("thread_id") in ids and t["thread_id"] not in latest and t.get("ts", 0) >= since:
+            latest[t["thread_id"]] = t
+    rows = [{"thread_id": tid, "degraded": t.get("degraded"), "rate_limited": t.get("rate_limited", 0),
+             "served_by": [e.get("served_by") for e in t.get("llm_log") or [] if e.get("served_by")],
+             "llm_errors": [e.get("kind") for e in t.get("llm_log") or [] if e.get("error")],
+             "cached": sum(bool(e.get("cached")) for e in t.get("llm_log") or []),
+             "latency_ms": t.get("latency_ms"), "extraction": t.get("extraction"),
+             "notes": t.get("reader_notes")} for tid, t in sorted(latest.items())]
+    (run_dir / "traces.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows))
+    served = Counter(m for r in rows for m in r["served_by"])
+    errors = Counter(k for r in rows for k in r["llm_errors"])
+    print(f"traces: {len(rows)}/{len(ids)} | served_by {dict(served)} | llm errors {dict(errors)} | "
+          f"degraded {sum(bool(r['degraded']) for r in rows)} | 429s {sum(r['rate_limited'] or 0 for r in rows)}")
+    cached = sum(r["cached"] for r in rows)
+    if cached:
+        print(f"WARNING: {cached} LLM answers came from the eval cache: not a live run, do not report latency/429s")
+    return cached
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--name", required=True)
@@ -79,9 +110,13 @@ def main():
     outputs = run_dir / "outputs"
     if not a.rescore:
         shutil.rmtree(outputs, ignore_errors=True)
+        started = time.time()
         run_threads(a.agent, a.tools, threads, outputs, reset=True, verbose=False)
+        cached = save_traces(a.agent, {f.stem for f in threads.glob("*.json")}, run_dir, started)
     r = score(outputs, labels, a.tools)
     result = {"split": a.split, **r}
+    if not a.rescore:
+        result["cached_llm_answers"] = cached  # 0 for every reported (live) run
     if a.split == "all":
         split = json.loads((ROOT / "dev/splits/split.json").read_text())
         result["dev_40"] = subset_score(outputs, split["dev_40"], None)

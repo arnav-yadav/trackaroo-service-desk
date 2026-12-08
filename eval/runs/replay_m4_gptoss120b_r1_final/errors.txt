@@ -1,0 +1,12 @@
+D002: vehicle.model Maruti Baleno!=None; vehicle.reg_number KA04ZU9220!=None; needs_human (abstain ok=True)
+D005: urgency low!=medium; mood frustrated!=neutral; requested_slot None!={'date': '2027-01-17', 'window': 'morning'}; booking ('not_needed', None)!=('awaiting_customer', None)
+D009: issue_category none!=other
+D015: sales_lead none!=exchange
+D016: intent pickup_drop!=status_query
+D017: requested_slot None!={'date': '2027-01-23', 'window': 'morning'}; booking ('not_needed', None)!=('awaiting_customer', None)
+D027: intent other!=status_query
+D033: intent pickup_drop!=complaint
+D039: needs_human (abstain ok=True)
+D043: intent other!=status_query; urgency low!=medium
+D048: intent other!=service_booking; issue_category none!=periodic_service; requested_slot None!={'date': '2027-01-29', 'window': 'afternoon'}; booking ('not_needed', None)!=('awaiting_customer', None)
+D053: intent other!=reschedule; requested_slot None!={'date': '2027-01-21', 'window': 'afternoon'}; booking ('not_needed', None)!=('booked', 'S0121A')

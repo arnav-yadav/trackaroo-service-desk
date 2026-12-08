@@ -96,7 +96,12 @@ class SlotDecision:
     unclear: bool              # date without window / reschedule without date -> needs_human
 
 
+BOOKING_INTENTS = {"service_booking", "reschedule", "pickup_drop"}  # the only intents with slots (all 80 labels)
+
+
 def slot_decision(ext: Extraction) -> SlotDecision:
+    if ext.intent not in BOOKING_INTENTS:   # enforced here, not left to the model (prompt injection)
+        return SlotDecision(None, None, False, False)
     if ext.reschedule_without_date:
         return SlotDecision(None, None, True, True)
     s = ext.slot
@@ -107,7 +112,10 @@ def slot_decision(ext: Extraction) -> SlotDecision:
         return SlotDecision(None, None, True, True)
     if s.window is None:
         return SlotDecision(None, None, True, True)
-    return SlotDecision({"date": d.isoformat(), "window": s.window}, slot_id_for(d, s.window), True, False)
+    requested = {"date": d.isoformat(), "window": s.window}
+    if s.injected:                          # fail closed: keep the request, let a human confirm it
+        return SlotDecision(requested, None, True, False)
+    return SlotDecision(requested, slot_id_for(d, s.window), True, False)
 
 
 def booking(sd: SlotDecision, ticket_resp: dict | None) -> dict:

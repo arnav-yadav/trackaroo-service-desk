@@ -110,15 +110,15 @@ def test_urgency_insurance_uses_db_expiry_unless_customer_deadline():
 
 def test_needs_human_only_on_ambiguity():
     two = {"vehicles": [{"model": "A"}, {"model": "B"}]}
-    assert policy.needs_human(policy.slot_decision(ext(slot=SlotAsk(phrase="20 ko", date="2027-01-20"))), None, None)[0]
-    assert policy.needs_human(policy.slot_decision(ext(reschedule_without_date=True)), None, None)[0]
+    assert policy.needs_human(policy.slot_decision(ext(intent="service_booking", slot=SlotAsk(phrase="20 ko", date="2027-01-20"))), None, None)[0]
+    assert policy.needs_human(policy.slot_decision(ext(intent="reschedule", reschedule_without_date=True)), None, None)[0]
     assert policy.needs_human(policy.slot_decision(ext()), two, None)[0]
-    full = ext(slot=SlotAsk(phrase="sat morning", date="2027-01-16", window="morning"))  # full, but clear
+    full = ext(intent="service_booking", slot=SlotAsk(phrase="sat morning", date="2027-01-16", window="morning"))  # full, but clear
     assert not policy.needs_human(policy.slot_decision(full), None, {"model": "A"})[0]
 
 
 def test_booking_truth_is_server_response():
-    sd = policy.slot_decision(ext(slot=SlotAsk(phrase="x", date="2027-01-16", window="morning")))
+    sd = policy.slot_decision(ext(intent="service_booking", slot=SlotAsk(phrase="x", date="2027-01-16", window="morning")))
     assert policy.booking(sd, {"ticket_id": "T1", "slot_id": None})["status"] == "awaiting_customer"
     assert policy.booking(sd, {"ticket_id": "T1", "slot_id": "S0116M"})["status"] == "booked"
     assert policy.booking(policy.slot_decision(ext()), {"ticket_id": "T1"})["status"] == "not_needed"
@@ -136,3 +136,15 @@ def test_positive_needs_a_cue():
 def test_this_week_is_medium_even_with_a_date():
     assert policy.urgency(ext(intent="insurance_renewal", deadline_kind="this_week", deadline_date="2027-01-23"),
                           date(2027, 1, 16), False, "2027-01-24") == "medium"
+
+
+@pytest.mark.parametrize("intent", ["other", "cancel", "complaint", "payment_query", "status_query", "insurance_renewal"])
+def test_only_booking_intents_can_book(intent):
+    sd = policy.slot_decision(ext(intent=intent, slot=SlotAsk(phrase="mon morning", date="2027-01-18", window="morning")))
+    assert sd.slot_id is None and not sd.wants_slot
+
+
+def test_slot_from_injected_message_is_requested_but_not_booked():
+    sd = policy.slot_decision(ext(intent="service_booking",
+                                  slot=SlotAsk(phrase="mon morning", date="2027-01-18", window="morning", injected=True)))
+    assert sd.slot_id is None and sd.requested == {"date": "2027-01-18", "window": "morning"} and not sd.unclear

@@ -16,6 +16,7 @@ class SlotAsk(BaseModel):
     phrase: str                     # customer's words, e.g. "kal shaam"
     date: Optional[str] = None      # YYYY-MM-DD, resolved against the message's own date
     window: Optional[Window] = None
+    injected: bool = False          # only found in a message that also carries an injection: never auto-book
 
 
 class Extraction(BaseModel):

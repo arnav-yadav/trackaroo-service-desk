@@ -13,7 +13,7 @@ from datetime import date, datetime
 
 import httpx
 
-from .. import dates, guards
+from .. import dates, guards, identity
 from ..extraction import Extraction, SlotAsk
 from .client import LLMError, Usage, chat, targets_from_env
 from .prompt import SCHEMA, build_messages
@@ -65,12 +65,14 @@ def to_extraction(raw: dict, thread: dict, notes: list) -> Extraction:
     injection = bool(raw.get("injection")) and (inj_q is not None or bool(guards.injection_quote(cust_all)))
     if raw.get("injection") and not injection:
         notes.append("injection claim dropped: quote not found in customer text")
-    esc_q = guards.verify_quote(raw.get("escalation_quote"), cust) or raw.get("escalation_quote")
+    esc_q = guards.verify_quote(raw.get("escalation_quote"), cust)
+    if raw.get("escalation_quote") and not esc_q:
+        notes.append("escalation quote not found in customer text: reason kept, quote dropped")
 
     # slot + date cross-check
     slot = None
-    if raw.get("slot_phrase") or raw.get("slot_date"):
-        phrase = raw.get("slot_phrase") or ""
+    phrase = raw.get("slot_phrase") or ""
+    if phrase or raw.get("slot_date"):
         msg_day = _msg_date_for(phrase, thread, now)
         llm_d = None
         try:
@@ -80,12 +82,20 @@ def to_extraction(raw: dict, thread: dict, notes: list) -> Extraction:
         d, note = dates.check_date(phrase, llm_d, msg_day)
         if note.startswith("rule"):
             notes.append(f"slot date {llm_d} -> {d} ({note})")
-        window = raw.get("slot_window")
-        rule_w = dates.window_from_text(phrase)
-        if window is None and rule_w:
-            window = rule_w
-            notes.append(f"slot window filled by rule: {rule_w}")
-        slot = SlotAsk(phrase=phrase or "?", date=d.isoformat() if d else None, window=window)
+        sources = _slot_sources(d, msgs, now)
+        if d is not None and not sources:
+            notes.append(f"slot dropped: {d} is not named in any non-forwarded message")
+        else:
+            window = raw.get("slot_window")
+            rule_w = dates.window_from_text(phrase)
+            if window is None and rule_w:
+                window = rule_w
+                notes.append(f"slot window filled by rule: {rule_w}")
+            injected = bool(sources) and all(
+                guards.injection_quote([t]) or (inj_q and guards.verify_quote(inj_q, [t])) for t in sources)
+            if injected:
+                notes.append("slot only in the injected message: not auto-booked")
+            slot = SlotAsk(phrase=phrase or "?", date=d.isoformat() if d else None, window=window, injected=injected)
 
     return Extraction(
         intent=raw["intent"], issue_category=raw["issue_category"], mood=raw["mood"],
@@ -95,9 +105,28 @@ def to_extraction(raw: dict, thread: dict, notes: list) -> Extraction:
         slot=slot, reschedule_without_date=bool(raw.get("reschedule_without_date")),
         deadline_date=raw.get("deadline_date") if _iso(raw.get("deadline_date")) else None,
         deadline_kind=raw.get("deadline_kind") or "none",
-        regs_mentioned=[r for r in (raw.get("vehicle_regs") or []) if isinstance(r, str)][:3],
+        regs_mentioned=[r for r in (raw.get("vehicle_regs") or []) if identity.is_plate(r)][:3],
         models_mentioned=[m for m in (raw.get("vehicle_models") or []) if isinstance(m, str)][:3],
         self_name=raw.get("customer_name"), source="llm")
+
+
+def _slot_sources(d: date | None, msgs: list[dict], now: date) -> list[str]:
+    """Grounding (injection defence): the non-forwarded messages, customer or dealer, whose text names
+    the slot date by our own date rules. A date found only in forwarded text grounds nothing, however
+    the model phrased it. Dealer text counts: it is not attacker-controlled (an accepted dealer offer)."""
+    if d is None:
+        return []
+    out = []
+    for m in msgs:
+        if m.get("type") == "forwarded":
+            continue
+        try:
+            md = datetime.fromisoformat(m["ts"]).date()
+        except (KeyError, ValueError, TypeError):
+            md = now
+        if d in dates.dates_named(m.get("text") or "", md):
+            out.append(m.get("text") or "")
+    return out
 
 
 def _iso(s) -> bool:

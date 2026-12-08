@@ -92,3 +92,35 @@ async def test_garbage_output_counts_tokens_then_fails_over():
         ext, u = await LLMReader(h, Breaker(rpm=6000), TARGETS)(THREAD, time.monotonic() + 60)
     assert ext.intent == "service_booking"
     assert u["llm_calls"] == 2 and u["prompt_tokens"] == 200
+
+
+async def test_eval_cache_replays_identical_request_without_a_network_call(monkeypatch, tmp_path):
+    monkeypatch.setenv("LLM_CACHE_DIR", str(tmp_path))
+    hits = []
+
+    async def handler(req):
+        hits.append(req)
+        return completion(json.dumps(GOOD), json.loads(req.content)["model"])
+
+    async with make(handler) as h:
+        reader = LLMReader(h, Breaker(rpm=6000), TARGETS)
+        _, u1 = await reader(THREAD, time.monotonic() + 60)
+        _, u2 = await reader(THREAD, time.monotonic() + 60)
+    assert len(hits) == 1                                      # second read served from disk
+    assert u2["_llm_log"][0].get("cached") is True
+    assert u1["prompt_tokens"] == u2["prompt_tokens"]          # replay reports what production would spend
+
+
+async def test_cache_is_off_without_env(monkeypatch):
+    monkeypatch.delenv("LLM_CACHE_DIR", raising=False)
+    hits = []
+
+    async def handler(req):
+        hits.append(req)
+        return completion(json.dumps(GOOD), json.loads(req.content)["model"])
+
+    async with make(handler) as h:
+        reader = LLMReader(h, Breaker(rpm=6000), TARGETS)
+        await reader(THREAD, time.monotonic() + 60)
+        await reader(THREAD, time.monotonic() + 60)
+    assert len(hits) == 2

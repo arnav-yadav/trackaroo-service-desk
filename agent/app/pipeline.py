@@ -59,7 +59,7 @@ async def process(thread: dict, tools: ToolsClient, reader: Reader = rules_reade
 
 
 async def _process(thread: dict, tools: ToolsClient, reader: Reader, t0: float) -> tuple[dict, dict]:
-    trace = {"trace_id": uuid.uuid4().hex[:12], "thread_id": thread.get("thread_id"), "steps": []}
+    trace = {"trace_id": uuid.uuid4().hex[:12], "thread_id": thread.get("thread_id"), "ts": time.time(), "steps": []}
     tid = str(thread.get("thread_id", "unknown"))
     now = _now(thread)
     msgs = thread.get("messages") or []

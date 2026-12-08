@@ -8,7 +8,9 @@ Reliability rules (each is an interview answer):
 - 404 / 409 are answers, not failures: never retried.
 """
 import asyncio
+import hashlib
 import random
+import re
 import time
 from dataclasses import dataclass, field
 
@@ -32,8 +34,15 @@ class ToolsError(Exception):
     pass
 
 
+_HEADER_SAFE = re.compile(r"[A-Za-z0-9_.:-]{1,100}", re.ASCII)
+
+
 def idempotency_key(thread_id: str) -> str:
-    return f"ticket-{thread_id}"
+    """One key per thread, stable across retries. Ids that aren't header-safe (spaces, '/', CR/LF,
+    non-ASCII, very long) are hashed: still deterministic per thread, so idempotency holds."""
+    if _HEADER_SAFE.fullmatch(thread_id):
+        return f"ticket-{thread_id}"
+    return "ticket-h-" + hashlib.sha256(thread_id.encode()).hexdigest()[:40]
 
 
 class ToolsClient:
