@@ -103,3 +103,15 @@ Code review (standards and spec agents) then found a bypass: a paraphrased slot 
 Live probes (`eval/adversarial.py`, 9 new attack threads against the real model): 9/9 hold. One gap was found and fixed: forged `</thread>` and `[m9 DEALER …]` text was blocked but not flagged as injection. The pattern now joins the deterministic net; it fires on 0 of the 100 real threads.
 
 An eval-only LLM cache (`LLM_CACHE_DIR`, never set in production) now makes repeat runs of identical prompts free.
+
+## M6: error analysis on the final flash-lite runs (no change made)
+| Run | Mismatches | Acceptable abstains | Other errors |
+|---|---|---|---|
+| m4_flashlite_r1 | 4 | D002, D039 | D005 (Sunday request dropped), D042 (pickup vs booking) |
+| m4_flashlite_r2 | 6 | D002, D039 | D016 ("aaj hi" not read as today), D018 (reschedule marked "no new day" despite "Sunday subah"), D027 (mood), D051 (status vs complaint) |
+
+**Every non-abstain error is a flip between runs.** Each thread is right in the other run, and the prompt already covers each case. The remaining error is model nondeterminism (Gemini reasoning at temperature 0 is not deterministic), not a systematic gap.
+
+A rule written for any one of these threads would be fitting dev, so none was added. Ideas that would reduce variance without fitting dev, not yet tried:
+- the provider's `seed` parameter, where Gemini honours it;
+- a second call only when the first is internally inconsistent (e.g. reschedule with "no new day" while a day word is present). This costs extra calls on a few threads.
