@@ -4,3 +4,11 @@ __pycache__/
 eval/outputs/
 .venv/
 node_modules/
+.env.*
+!.env.example
+*.sqlite
+*.db
+eval/cache/
+eval/runs/*/raw/
+.pytest_cache/
+.DS_Store
