@@ -204,11 +204,12 @@
       el("span", { class: "ico ico--sm" }, svg(ICON[s], 17, 1.9)),
       el("div", { class: "who", text: r.customer || t("unknownName") }),
       el("div", { class: "when", text: when(r) }),
-      el("div", { class: "what" }, el("b", { text: t("sit_" + s) }), " · ", r.handover ? t("passed") : (b === "done" ? t("why_nothing") : wants(r))),
-      el("div", { class: "car" },
-        el("span", { text: r.vehicle || t("noCar") }),
-        s !== "lead" && has(r.lead) ? el("span", { class: "tag tag--lead" }, svg(ICON.lead, 12), t("sit_lead")) : null,
-        r.injection ? el("span", { class: "tag tag--shield", title: t("shield") }, svg(ICON.shield, 13), t("shieldShort")) : null));
+      el("div", { class: "pills" },
+        el("span", { class: `pill pill--sit s-${s}` }, svg(ICON[s], 13, 2), r.handover ? t("passed") : t("sit_" + s)),
+        has(r.escalation) ? el("span", { class: "pill pill--crit" }, svg(ICON.alert, 12, 2), t("pill_" + r.escalation)) : null,
+        r.injection ? el("span", { class: "pill pill--crit", title: t("shield") }, svg(ICON.shield, 12, 2), t("pill_injection")) : null,
+        s !== "lead" && has(r.lead) ? el("span", { class: "pill pill--lead" }, svg(ICON.lead, 12, 2), t("sit_lead")) : null),
+      el("div", { class: "car", text: [r.vehicle || t("noCar"), b === "done" ? null : wants(r)].filter(Boolean).join(" · ") }));
   }
   function pendingRow(p) {
     const failed = !!p.error;
