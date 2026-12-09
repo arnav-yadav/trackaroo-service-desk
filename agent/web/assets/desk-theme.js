@@ -23,21 +23,10 @@
   const stored = () => { try { const v = localStorage.getItem(KEY); return v === 'light' || v === 'dark' ? v : null; } catch { return null; } };
   const get = () => (root.getAttribute('data-grade') === 'light' ? 'light' : 'dark');
 
-  // the kit reads these once at load (system.js data-tone, backgrounds.js data-mode and --g-k);
-  // a switch sets them again so the grounds and the footer follow the new grade
+  // keep the browser's theme-color in step with the grade
   const refreshKit = () => {
     const bg = getComputedStyle(root).getPropertyValue('--p-bg').trim();
     root.dataset.tone = get();
-    const bgScript = document.querySelector('script[src*="backgrounds/backgrounds.js"]');
-    if (bgScript) {
-      ['data-mode', 'data-tint', 'data-lowchroma'].forEach(a => root.removeAttribute(a));
-      ['--g-k', '--g-kl', '--g-kp', '--g-kd'].forEach(p => root.style.removeProperty(p));
-      const s = document.createElement('script');
-      s.src = bgScript.src;
-      s.dataset.deskRerun = '';
-      document.head.append(s);
-      s.addEventListener('load', () => s.remove(), { once: true });
-    }
     const meta = document.querySelector('meta[name="theme-color"]');
     if (meta && bg) meta.setAttribute('content', bg);
   };

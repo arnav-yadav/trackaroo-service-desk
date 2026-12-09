@@ -7,7 +7,7 @@
   prefers-color-scheme decides. Set the attribute before the first paint with the one-line head
   script that desk-theme.js documents, so the wrong grade never flashes.
 
-  Load this file after the kit's system.css and after any :root palette block, so the grade wins.
+  Load this file after any :root palette block, so the grade wins.
 
   Token names (every one is set in both grades):
     --desk-bg            page ground
