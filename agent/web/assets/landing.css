@@ -659,3 +659,13 @@ h1.split .w { transition-delay: calc(150ms + var(--wi) * 70ms); }
 @media (max-width: 560px) { .dcard { padding: 26px 20px 22px; } .dcard__acts { flex-wrap: wrap; } .dcard__go { flex-basis: 100%; } .dcard__alt { flex: 1 1 0; justify-content: center; padding: 0 12px; height: 50px; } }
 @media (prefers-reduced-motion: reduce) { .dcard, .q small, .queue li::after { transition: none; } .dcard__go::after { animation: none; } }
 @media (min-width: 1024px) { #product { min-height: calc(100svh - 68px); display: grid; align-content: center; } }
+
+/* §05 as a stage track (overnight, 10 Dec): like a dealer's vehicle-by-stage board, each step is a stop on one line;
+   stops the thread has passed fill in, the one it is at now carries a soft ring. Same .on classes as before. */
+.steps { position: relative; gap: 6px; }
+.step { position: relative; padding-left: 30px; border-left: 0; }
+.step::before { content: ""; position: absolute; left: 0; top: 15px; width: 14px; height: 14px; border-radius: 50%; background: var(--night); box-shadow: inset 0 0 0 2px var(--night-line); transition: background-color .3s, box-shadow .3s; }
+.step.on::before { background: var(--mint); box-shadow: inset 0 0 0 2px var(--mint); }
+.step:not(:last-child)::after { content: ""; position: absolute; left: 6px; top: 29px; bottom: -21px; width: 2px; background: var(--night-line); transition: background-color .3s; }
+.step.on:has(+ .step.on)::after { background: var(--mint); }
+.step.on:not(:has(+ .step.on))::before { box-shadow: 0 0 0 5px rgba(86, 201, 162, .2); }
