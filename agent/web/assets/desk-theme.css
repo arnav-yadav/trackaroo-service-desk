@@ -24,6 +24,8 @@
     --desk-warn-soft     its tint behind an injected span
     --desk-danger        escalations: legal threat, safety risk, angry (text, 4.5:1 or more)
     --desk-danger-soft   its tint
+    --desk-info          the vehicle named in a thread (the cockpit's blue underline)
+    --desk-info-soft     its tint
     --desk-shadow        the one soft shadow under a raised window
     --desk-font-display  headings          (Urbanist)
     --desk-font-text     body and UI       (Urbanist)
@@ -49,6 +51,8 @@ html, html[data-grade="dark"] {
   --desk-warn-soft: rgb(244 186 135 / 0.15);
   --desk-danger: #ef8a80;
   --desk-danger-soft: rgb(239 138 128 / 0.15);
+  --desk-info: #8fb4ff;
+  --desk-info-soft: rgb(143 180 255 / 0.14);
   --desk-shadow: 0 24px 60px -28px rgb(0 0 0 / 0.7);
 
   --p-bg: var(--desk-bg); --p-surface: var(--desk-surface); --p-ink: var(--desk-ink); --p-muted: var(--desk-muted);
@@ -74,6 +78,8 @@ html[data-grade="light"] {
   --desk-warn-soft: rgb(214 128 52 / 0.16);
   --desk-danger: #a8362a;
   --desk-danger-soft: rgb(196 66 52 / 0.12);
+  --desk-info: #2a56a6;
+  --desk-info-soft: rgb(42 86 166 / 0.10);
   --desk-shadow: 0 24px 60px -30px rgb(40 30 20 / 0.35);
 
   --p-bg: var(--desk-bg); --p-surface: var(--desk-surface); --p-ink: var(--desk-ink); --p-muted: var(--desk-muted);

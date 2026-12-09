@@ -59,7 +59,7 @@
     { id: "lead", label: "Leads", test: r => r.lead && r.lead !== "none" },
     { id: "hand", label: "Handed over", test: r => !!r.handover },
   ];
-  const S = { items: [], tab: "needs", q: "", sel: null, detail: null, metrics: null, composing: false, busy: false };
+  const S = { items: [], tab: "needs", q: "", sel: null, detail: null, metrics: null, composing: false, pending: [] };  // pending: threads being filed right now
   const api = async (path, opts) => {
     const r = await fetch(path, opts);
     let body = null; try { body = await r.json(); } catch (e) {}
@@ -130,16 +130,28 @@
     return c;
   }
 
+  function pendingRow(p) {
+    const failed = !!p.error;
+    return el("li", { class: "row row--pending" + (failed ? " row--failed" : ""), "aria-live": "polite" },
+      el("div", { class: "who" }, p.name || "New thread"),
+      el("div", { class: "when", text: failed ? "failed" : `${Math.round((Date.now() - p.t0) / 1000)} s` }),
+      el("div", { class: "what" }, failed
+        ? el("span", { class: "chip chip--crit", text: p.error })
+        : [el("span", { class: "spin", "aria-hidden": "true" }), el("span", { text: "Reading the thread and filing the ticket…" })]),
+      el("div", { class: "snip", text: p.snippet }),
+      failed ? el("div", { class: "what" }, el("button", { class: "btn", type: "button", onclick: () => { S.pending = S.pending.filter(x => x !== p); renderList(); } }, "Dismiss")) : null);
+  }
+
   function renderList() {
     const list = $("#list"), rows = visible();
-    if (!rows.length) {
+    if (!rows.length && !S.pending.length) {
       const t = TABS.find(t => t.id === S.tab);
       list.replaceChildren(el("li", { class: "empty" },
         el("b", { text: S.q ? "No ticket matches that search" : t.id === "needs" ? "Nothing needs you right now" : `No ${t.label.toLowerCase()} tickets` }),
         S.q ? "Clear the search to see the queue." : t.id === "needs" ? "Escalations, injections, unclear requests and tickets awaiting the customer land here." : "Run a thread to add one."));
       return;
     }
-    list.replaceChildren(...rows.map(r => el("li", {
+    list.replaceChildren(...S.pending.map(pendingRow), ...rows.map(r => el("li", {
       class: "row", role: "option", id: "row-" + r.trace_id, "aria-selected": String(S.sel === r.trace_id),
       onclick: () => select(r.trace_id, true),
     },
@@ -208,7 +220,7 @@
 
   /* ---------- highlights: the exact words behind each flag ---------- */
   const PRIORITY = { injection: 0, escalation: 1, lead: 2, slot: 3, vehicle: 4 };
-  const TAG = { injection: "ignored", escalation: "escalation", lead: "lead", slot: "slot", vehicle: "vehicle" };
+  const KEY_TEXT = { injection: "Injected instruction, ignored", escalation: "Escalation words", lead: "Sales lead", slot: "Requested slot", vehicle: "Vehicle named" };
   const esc = s => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   function needles(d) {
     const out = [], ev = d.evidence || {}, ex = d.extraction || {};
@@ -239,8 +251,9 @@
     for (const h of findRanges(text, ns)) {
       frag.append(text.slice(at, h.start));
       const first = !seen.has(h.kind); seen.add(h.kind);
-      frag.append(el("mark", { class: "hl hl--" + h.kind, "data-kind": h.kind, id: first ? "hl-" + h.kind : null, title: TAG[h.kind] },
-        text.slice(h.start, h.end), el("span", { class: "hl-tag hl-tag--" + h.kind, "aria-hidden": "true", text: TAG[h.kind] })));
+      // colour + underline only (the key above the thread names them); the label stays for screen readers
+      frag.append(el("mark", { class: "hl hl--" + h.kind, "data-kind": h.kind, id: first ? "hl-" + h.kind : null, title: KEY_TEXT[h.kind] },
+        text.slice(h.start, h.end), el("span", { class: "sr", text: ` (${KEY_TEXT[h.kind]})` })));
       at = h.end;
     }
     frag.append(text.slice(at));
@@ -288,8 +301,7 @@
     }));
     const kinds = [...seen].sort((a, b) => PRIORITY[a] - PRIORITY[b]);
     const keyColors = { injection: "var(--crit)", escalation: "var(--crit)", lead: "var(--lead)", slot: "var(--accent)", vehicle: "var(--info)" };
-    const keyText = { injection: "Injected instruction, ignored", escalation: "Escalation words", lead: "Sales lead", slot: "Requested slot", vehicle: "Vehicle named" };
-    const key = kinds.length ? el("div", { class: "key", "aria-label": "Highlight key" }, ...kinds.map(k => el("span", {}, el("i", { style: `background:${keyColors[k]}` }), keyText[k]))) : null;
+    const key = kinds.length ? el("div", { class: "key", "aria-label": "Highlight key" }, ...kinds.map(k => el("span", {}, el("i", { style: `background:${keyColors[k]}` }), KEY_TEXT[k]))) : null;
     put($("#convo"), head, key, list);
     $("#convo").scrollTop = 0;
   }
@@ -409,7 +421,7 @@
         el("label", {}, "Name (optional)", el("input", { id: "c-name", maxlength: 60 }))),
       el("input", { type: "hidden", id: "c-json" }),
       el("p", { id: "c-status", role: "status" }),
-      el("div", {}, el("button", { class: "btn btn--primary", id: "c-go", type: "submit" }, "File the ticket")));
+      el("div", {}, el("button", { class: "btn btn--primary", id: "c-go", type: "submit" }, "File the ticket"), el("span", { class: "hint", text: " It files in the background; you can keep working." })));
     $("#convo").replaceChildren(form);
     $("#card").replaceChildren(el("div", { class: "card-in" }, el("div", { class: "empty" }, el("b", { text: "The ticket appears here" }), "Usually 5 to 15 seconds: one LLM call, a customer lookup, then the ticket.")));
     if (prefillId) { $("#c-sample").value = prefillId; await loadSample(prefillId); }
@@ -427,27 +439,49 @@
     $("#c-channel").value = (cust[0] && cust[0].channel) || "whatsapp";
   }
   async function submit() {
-    if (S.busy) return;
-    const status = $("#c-status"), go = $("#c-go");
+    // Non-blocking: the thread is filed in the background and shows as a pending row at the top
+    // of the queue, so the advisor keeps working (and can file more) while the agent reads it.
+    const status = $("#c-status");
     const text = $("#c-text").value.trim();
     if (!text) { status.className = "err"; status.textContent = "Write a message first."; return; }
     let thread;
     const sample = $("#c-json").value ? JSON.parse($("#c-json").value) : null;
     const id = "LIVE-" + Date.now().toString(36).toUpperCase();
-    if (sample && text === $("#c-text").defaultValue) thread = { ...sample, thread_id: id };
-    else if (sample && $("#c-text").value === sampleText(sample)) thread = { ...sample, thread_id: id };
+    if (sample && $("#c-text").value === sampleText(sample)) thread = { ...sample, thread_id: id };
     else thread = { thread_id: id, dealership: "Sharma Motors Service, Bengaluru", now: DEMO_NOW,
       messages: [{ id: "m1", channel: $("#c-channel").value, sender: "customer", phone: $("#c-phone").value.trim() || null,
         name: $("#c-name").value.trim() || undefined, ts: "2027-01-15T10:58:00+05:30", type: "text", text }] };
-    S.busy = true; go.disabled = true; status.className = ""; status.textContent = "Reading the thread…";
-    const t0 = performance.now();
+    const custMsgs = thread.messages.filter(m => m.sender === "customer");
+    const p = { t0: Date.now(), name: $("#c-name").value.trim() || null, snippet: (custMsgs[custMsgs.length - 1] || {}).text || text };
+    S.pending.unshift(p); renderList();
+    for (const f of ["#c-text", "#c-phone", "#c-name", "#c-json"]) $(f).value = "";
+    $("#c-sample").value = "";
+    status.className = ""; status.textContent = "Filing in the background. Carry on: it appears in the queue when it is done.";
+    const ticker = setInterval(renderList, 1000);
     const r = await api("/api/try", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(thread) });
-    S.busy = false; go.disabled = false;
-    if (!r.ok) { status.className = "err"; status.textContent = (r.body && r.body.error) || `The agent answered ${r.status}.`; return; }
-    status.textContent = `Filed in ${sec(Math.round(performance.now() - t0))}.`;
+    clearInterval(ticker);
+    if (!r.ok) {
+      p.error = (r.body && r.body.error) || `The agent answered ${r.status}`;
+      renderList(); toast(`Could not file: ${p.error}`, null);
+      return;
+    }
+    S.pending = S.pending.filter(x => x !== p);
     await refresh();
     const tid = r.headers.get("X-Trace-Id");
-    if (tid) { S.tab = "all"; renderTabs(); renderList(); select(tid, true); }
+    const who = (S.items.find(i => i.trace_id === tid) || {}).customer || "an unknown customer";
+    if (tid && S.composing && !$("#c-text").value) {   // still on an empty composer: just open it
+      S.tab = "all"; renderTabs(); renderList(); select(tid, true);
+    } else if (tid) {
+      toast(`Ticket filed for ${who} in ${sec(Date.now() - p.t0)}.`, () => { S.tab = "all"; renderTabs(); renderList(); select(tid, true); });
+    }
+  }
+
+  let toastTimer;
+  function toast(msg, open) {
+    const t = $("#toast");
+    put(t, el("span", { text: msg }), open ? el("button", { class: "btn btn--primary", type: "button", onclick: () => { t.hidden = true; open(); } }, "Open") : null);
+    t.hidden = false;
+    clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.hidden = true; }, 8000);
   }
   const sampleText = th => (th.messages || []).map(m => `${m.sender === "dealer" ? "Dealer" : "Customer"}${m.type === "forwarded" ? " (forwarded)" : ""}: ${m.text}`).join("\n\n");
 
@@ -511,6 +545,6 @@
       const first = visible()[0];
       if (first && innerWidth > 900) select(first.trace_id, false);
     }
-    setInterval(() => { if (document.visibilityState === "visible" && !S.busy) refresh(); }, 6000);
+    setInterval(() => { if (document.visibilityState === "visible") refresh(); }, 6000);
   })();
 })();
