@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Trackaroo Desk: AI service desk for car dealerships</title>
-<meta name="description" content="Reads WhatsApp, SMS and email threads in English, Hinglish and Hindi, finds the customer and car in the dealer's records, books the slot they asked for and files one service ticket per thread.">
+<meta name="description" content="Reads WhatsApp and SMS threads in English, Hinglish and Hindi, finds the customer and car in the dealer's records, books the slot they asked for and files one service ticket per thread.">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Trackaroo Desk: AI service desk for car dealerships">
 <meta property="og:description" content="Every customer message, turned into one service ticket your advisor can act on.">
@@ -53,14 +53,14 @@
     <div class="hero__copy">
       <span class="eyebrow enter" style="--i:0">AI service desk for car dealerships</span>
       <h1 id="hero-h">Every customer message, <em>one</em> service ticket.</h1>
-      <p class="lede enter" style="--i:2">Trackaroo Desk reads WhatsApp, SMS and email threads in English, Hinglish and Hindi, finds the customer and car in your records, books the slot they asked for, and shows your advisor who to call first.</p>
+      <p class="lede enter" style="--i:2">Trackaroo Desk reads WhatsApp and SMS threads in English, Hinglish and Hindi, finds the customer and car in your records, books the slot they asked for, and shows your advisor who to call first.</p>
       <div class="hero__acts enter" style="--i:3">
         <a class="btn btn--main" href="/app/">Open the desk <span class="arr" aria-hidden="true">→</span></a>
         <a class="btn btn--ghost" href="#story">See a thread become a ticket</a>
       </div>
       <p class="facts enter" style="--i:4"><span><b>1</b> model call per thread</span><span><b data-metric="field_accuracy">98.6%</b> of fields right on held-out threads</span></p>
     </div>
-    <div class="conv enter" style="--i:2" id="hero-conv" role="img" aria-label="Customer messages from WhatsApp, SMS and email flow in along dotted lines and become one service ticket.">
+    <div class="conv enter" style="--i:2" id="hero-conv" role="img" aria-label="Customer messages from WhatsApp and SMS flow in along dotted lines and become one service ticket.">
       <canvas class="conv__cv" aria-hidden="true"></canvas>
       <div class="conv__chips" aria-hidden="true"></div>
       <div class="tag tag--hero" id="hero-tag" aria-hidden="true"></div>
@@ -70,7 +70,7 @@
 
 <!-- the channels and languages, drifting with the scroll -->
 <div class="band" aria-hidden="true">
-  <div class="band__row"><span>WhatsApp <i>✦</i> SMS <i>✦</i> Email <i>✦</i> Voice notes <i>✦</i> Forwards <i>✦</i> </span></div>
+  <div class="band__row"><span>WhatsApp <i>✦</i> SMS <i>✦</i> Voice notes <i>✦</i> Forwards <i>✦</i> </span></div>
   <div class="band__row band__row--r"><span><em>हिंदी</em> <i>✦</i> <em>Hinglish</em> <i>✦</i> <em>English</em> <i>✦</i> </span></div>
 </div>
 
@@ -138,7 +138,7 @@
     <div class="sec__head">
       <span class="eyebrow">§ 04 · Languages</span>
       <h2 id="languages-h">Hindi, Hinglish or English. <em>Same ticket.</em></h2>
-      <p class="lede">Three real threads from the test set, each asking for a service. Scroll, or pick one: the words change, the fields the desk fills in do not.</p>
+      <p class="lede">Three real threads from the practice set, each asking for a service. Scroll, or pick one: the words change, the fields the desk fills in do not.</p>
     </div>
     <div class="langs" id="langs">
       <svg class="wires" id="lang-wires" aria-hidden="true"></svg>
@@ -158,7 +158,7 @@
     <div class="sec__head">
       <span class="eyebrow">§ 05 · From conversation to action</span>
       <h2 id="story-h">One thread in. <em>One ticket out.</em></h2>
-      <p class="lede">A real thread from the test set, with an order hidden in a forwarded message. Keep scrolling to watch the desk work through it.</p>
+      <p class="lede">A real thread from the practice set, with an order hidden in a forwarded message. Keep scrolling to watch the desk work through it.</p>
     </div>
     <div class="story__grid" id="story-grid">
       <ol class="steps" id="steps">
@@ -185,7 +185,7 @@
     <div class="lanes" id="lanes" aria-label="If the first model is out of quota, the thread goes to a second free model, then to plain rules; every path ends in one ticket.">
       <svg class="wires" id="lane-wires" aria-hidden="true"></svg>
       <div class="lanes__col">
-        <div class="node" data-n="in"><small>In</small><b>A thread</b><span>WhatsApp, SMS or email</span></div>
+        <div class="node" data-n="in"><small>In</small><b>A thread</b><span>WhatsApp or SMS</span></div>
       </div>
       <div class="lanes__col lanes__col--mid">
         <div class="node node--lane" data-n="a"><small>First</small><b>Gemini 3.5 Flash-Lite</b><span class="node__st">reading</span></div>

@@ -1,6 +1,6 @@
 # Trackaroo Desk: a service desk agent for car dealerships
 
-`POST /process` takes one customer thread (WhatsApp, SMS or email, in English, Hinglish or Hindi) and returns one service ticket. Along the way it identifies the customer and car, books the slot they asked for, flags escalations, sales leads and prompt injection, and files exactly one ticket with the dealer's tool server. The same service hosts an advisor cockpit at `/app` and a landing page at `/`.
+`POST /process` takes one customer thread (WhatsApp or SMS, including voice-note transcripts and forwarded messages, in English, Hinglish or Hindi) and returns one service ticket. Along the way it identifies the customer and car, books the slot they asked for, flags escalations, sales leads and prompt injection, and files exactly one ticket with the dealer's tool server. The same service hosts an advisor cockpit at `/app` and a landing page at `/`.
 
 - **Live demo:** https://arnav-yadav-trackaroo-desk.hf.space (landing page at `/`, cockpit at `/app`, the agent at `POST /process`). It runs on a Hugging Face Space that sleeps after an hour without visitors, so the first request after a quiet spell can take about a minute while it wakes up.
 - **The brief:** [BRIEF.md](BRIEF.md). The starter kit's README is now [docs/STARTER_KIT.md](docs/STARTER_KIT.md).
@@ -9,7 +9,7 @@
 ## Results
 The headline numbers are in [results.json](results.json). They come from the **20 held-out threads**, which we set aside before any tuning. They are taken from the **worse of two final runs** on all 60 threads, scored by the kit's unmodified `score.py --tools`. Both runs made live model calls (0 cached answers), used `gemini-3.5-flash-lite` and ran the mock tools at their default 15% failure rate.
 
-| | Held-out 20 (headline) | All 60 | Dev 40 | All 60, second run |
+| | Held-out 20 (headline) | All 60 | Dev 40 | All 60, other run (run 1) |
 |---|---|---|---|---|
 | Field accuracy | 98.6% | 99.2% | 99.5% | 99.0% |
 | Intent F1 | 0.969 | 0.949 | 0.948 | 0.975 |
@@ -48,7 +48,7 @@ flowchart LR
 ## Run it
 ```bash
 cp .env.example .env          # add a free Gemini key as LLM_API_KEY
-docker compose up --build     # mock tools on :8081, agent on :8000
+docker compose up --build     # mock tools on :8081, agent on :8000 (Docker Compose 2.24 or newer)
 open http://localhost:8000/   # landing; the cockpit is at /app
 ```
 Score it with the kit's scripts. Run this from a Python environment with `eval/requirements.txt` installed:
@@ -60,7 +60,7 @@ Our own harness, which calls those scripts unmodified:
 ```bash
 python eval/run_eval.py --name my_run --split all   # writes eval/runs/my_run/{outputs,score.json,errors.txt}
 python eval/sync_metrics.py                         # copies results.json numbers into the landing page
-pytest -q                                           # 111 tests
+pytest -q                                           # 169 tests
 ```
 
 ## Repository map
@@ -76,5 +76,5 @@ pytest -q                                           # 111 tests
 
 ## Honesty notes
 - The landing page shows only real threads and the agent's real tickets from the scored run. Its numbers are copied from `results.json` by a script that rounds down.
-- The cockpit's starter data is a separate run with the same configuration (`eval/runs/m9_seed_source`). That run is not reported anywhere.
+- The cockpit's starter data comes from an earlier run on the 9 Dec code (`eval/runs/m9_seed_source`), before the round-2 fixes. That run is not reported anywhere.
 - Built for the Trackaroo AI engineering take-home. This is not an official Trackaroo product.

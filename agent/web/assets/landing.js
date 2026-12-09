@@ -350,7 +350,7 @@
       /* where lines begin: the three channels the desk reads */
       for (const b of $$(".src", chipsBox)) b.remove();
       const far = spokes.filter((s) => Math.hypot(s.in.x - C.x, s.in.y - C.y) > 200);
-      const kinds = ["whatsapp", "sms", "email"], n = Math.min(9, far.length);
+      const kinds = ["whatsapp", "sms"], n = Math.min(9, far.length);
       for (let i = 0; i < n; i++) {
         const s = far[Math.floor(i * far.length / n)], k = kinds[i % 3];
         const u = 1 - (Math.hypot(s.in.x - C.x, s.in.y - C.y) - 18) / s.len, w = 1 - u;

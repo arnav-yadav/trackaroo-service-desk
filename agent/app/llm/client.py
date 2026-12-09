@@ -63,6 +63,18 @@ def targets_from_env() -> list[Target]:
     return out
 
 
+_NO_SCHEMA: set[str] = set()   # targets that refused json_schema once: use json_object from then on
+
+
+def _scrub(text: str, *keys: str) -> str:
+    """Remove any configured API key (and any key passed in) from text bound for the trace:
+    a provider may echo the request in its error body."""
+    for k in {*keys, *(t.api_key for t in targets_from_env())}:
+        if k and len(k) >= 8:
+            text = text.replace(k, "***")
+    return text
+
+
 class LLMError(Exception):
     def __init__(self, msg, *, kind="error", retry_after=None, usage=None):
         super().__init__(msg)
@@ -132,7 +144,7 @@ async def chat_once(http: httpx.AsyncClient, t: Target, messages: list[dict], sc
     """One generation request. Returns (parsed_json, raw_usage). Raises LLMError."""
     caps = capabilities(t.provider, t.model)
     body = {"model": t.model, "messages": messages, "temperature": temperature, "max_tokens": max_tokens}
-    if schema and caps["json_schema"]:
+    if schema and caps["json_schema"] and t.name not in _NO_SCHEMA:
         body["response_format"] = {"type": "json_schema",
                                    "json_schema": {"name": "extraction", "strict": True, "schema": schema}}
     else:
@@ -150,13 +162,16 @@ async def chat_once(http: httpx.AsyncClient, t: Target, messages: list[dict], sc
     except (asyncio.TimeoutError, httpx.TimeoutException) as e:
         raise LLMError(f"{t.name} timed out after {cap:.0f}s ({type(e).__name__})", kind="timeout")
     except httpx.TransportError as e:
-        raise LLMError(f"{t.name} transport: {type(e).__name__}", kind="error")
+        raise LLMError(_scrub(f"{t.name} transport: {type(e).__name__}", t.api_key), kind="error")
     if r.status_code == 429:
         raise LLMError(f"{t.name} 429", kind=_rate_kind(r), retry_after=_retry_after(r))
     if r.status_code == 404:
         raise LLMError(f"{t.name} model not found", kind="not_found")
-    if r.status_code == 400 and "response_format" in body and "json_schema" in r.text.lower():
-        caps["json_schema"] = False  # provider refused the schema mode: degrade to json_object
+    if (r.status_code == 400 and body["response_format"]["type"] == "json_schema"
+            and re.search(r"json_schema|response_format", r.text, re.I)):
+        # The provider refused strict schema mode: remember that, and resend once now as json_object.
+        _NO_SCHEMA.add(t.name)
+        return await chat_once(http, t, messages, schema, deadline, temperature, max_tokens)
     if r.status_code >= 400:
         # Groq returns failed_generation on json_validate_failed: free recovery, no repair call
         try:
@@ -165,7 +180,7 @@ async def chat_once(http: httpx.AsyncClient, t: Target, messages: list[dict], sc
                 return parse_json_content(fg), {}
         except Exception:
             pass
-        raise LLMError(f"{t.name} HTTP {r.status_code}: {r.text[:200]}", kind="error")
+        raise LLMError(_scrub(f"{t.name} HTTP {r.status_code}: {r.text[:200]}", t.api_key), kind="error")
     data = r.json()
     usage = data.get("usage") or {}
     content = ((data.get("choices") or [{}])[0].get("message") or {}).get("content") or ""
@@ -212,6 +227,7 @@ async def chat(http: httpx.AsyncClient, targets: list[Target], messages: list[di
         if breaker and breaker.is_open(t.name):
             trace.append({"llm": t.name, "skipped": "daily quota breaker open"})
             continue
+        timeouts = 0
         for attempt in range(3):
             if breaker:
                 await breaker.pace(t.name, deadline)
@@ -226,10 +242,10 @@ async def chat(http: httpx.AsyncClient, targets: list[Target], messages: list[di
                 return out
             except LLMError as e:
                 last = e
-                trace.append({"llm": t.name, "error": str(e)[:200], "kind": e.kind})
+                trace.append({"llm": t.name, "error": _scrub(str(e), t.api_key)[:200], "kind": e.kind})
                 if e.kind == "bad_output":
                     usage.add(e.usage, t.model)  # tokens were spent: count it
-                    break                         # let the caller decide on a repair
+                    break                         # unparseable reply: move on to the next target (no repair call)
                 if e.kind in ("rate_minute", "rate_day"):
                     usage.rate_limited += 1
                 if e.kind == "rate_day":
@@ -240,7 +256,12 @@ async def chat(http: httpx.AsyncClient, targets: list[Target], messages: list[di
                     break
                 if e.kind == "timeout":
                     usage.add({}, t.model)  # the provider may have generated: count the call (tokens unknown)
-                    break                   # a hung model: move to the next target, don't wait on it again
+                    timeouts += 1
+                    # A hung model: move to the next target. With no next target (a single-key setup), try
+                    # once more if a full attempt still fits, rather than falling to rules-only.
+                    if t is targets[-1] and timeouts == 1 and deadline - time.monotonic() > ATTEMPT_TIMEOUT + 5:
+                        continue
+                    break
                 wait = e.retry_after if e.retry_after is not None else (1.0 * 2 ** attempt) * random.uniform(0.6, 1.0)
                 if e.kind == "rate_minute" and (attempt >= 2 or time.monotonic() + wait > deadline - 35):
                     break  # can't afford to wait: next target

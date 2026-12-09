@@ -585,7 +585,7 @@
     const dlg = $("#compose"), samples = S.items.filter(i => i.source === "replay").slice(0, 60);
     const status = el("p", { role: "status", style: "margin:0" });
     const text = el("textarea", { rows: 6, maxlength: 4000, placeholder: "Hi, Creta ka 20k service karwana hai, kal subah slot milega? KA05 MN 4821" });
-    const channel = el("select", {}, ["whatsapp", "sms", "email"].map(c => el("option", { value: c, text: c === "sms" ? "SMS" : c[0].toUpperCase() + c.slice(1) })));
+    const channel = el("select", {}, ["whatsapp", "sms"].map(c => el("option", { value: c, text: c === "sms" ? "SMS" : c[0].toUpperCase() + c.slice(1) })));
     const phone = el("input", { inputmode: "tel", placeholder: "+91…", maxlength: 20 });
     const nameIn = el("input", { maxlength: 60 });
     let sample = null;

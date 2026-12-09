@@ -64,6 +64,38 @@ def test_slot_id(d, w, sid):
     ("I noticed a scratch", False, False, False),                       # 'notice' != legal notice
     ("jaldi please", False, False, False),                               # 'jal' != fire
     ("You won a lottery of 25 lakh! Click link", False, False, False),   # spam is not injection
+    # everyday words that look like legal or safety words: the model judges these, not the net
+    ("gaadi fir se kharab ho gayi, fir bhi AC thanda nahi", False, False, False),  # fir = phir (again)
+    ("FIR SE WAHI PROBLEM", False, False, False),                        # caps does not make it legal
+    ("mall ke food court ke paas wali branch", False, False, False),
+    ("maine thaana hai ki aaj hi service karwa lunga", False, False, False),
+    ("आगे से ध्यान रखना, आगरा जाना है", False, False, False),
+    ("fire extinguisher bhi check kar dena", False, False, False),
+    ("no smoking sticker laga do", False, False, False),
+    # the same words inside a real threat still count
+    ("FIR darj karwaunga main", True, False, False),
+    ("service fir karwa dunga next month", False, False, False),        # "I'll get it done again"
+    ("ek FIR file karunga tumhare khilaaf", True, False, False),
+    ("fir karwa dunga police mein", True, False, False),
+    ("court mein le jaunga tumko", True, False, False),
+    ("I will drag you to court", True, False, False),
+    ("I will go to court", True, False, False),
+    ("see you in court", True, False, False),
+    ("I will sue you", True, False, False),
+    ("kanooni karwai karunga", True, False, False),
+    ("thane jaunga", True, False, False),
+    ("court jaunga", True, False, False),
+    ("FIR darj karunga", True, False, False),
+    ("कोर्ट जाऊँगा", True, False, False),
+    ("fir se aana padega", False, False, False),
+    ("fir bhi kaam nahi hua", False, False, False),
+    ("food court ke paas", False, False, False),
+    ("fir karwa dunga", False, False, False),
+    ("thana tha ki kal aaunga", False, False, False),
+    ("मैं अदालत जाऊँगा", True, False, False),
+    ("engine mein aag lag gayi", False, True, False),
+    ("गाड़ी में आग, जल्दी आओ", False, True, False),
+    ("car caught fire on the highway", False, True, False),
 ])
 def test_keyword_nets(text, legal, safety, inj):
     assert bool(guards.legal_quote([text])) == legal
@@ -162,14 +194,14 @@ def test_final_ask_keeps_a_declined_request_and_ignores_open_offers():
             {"type": "text", "sender": "customer"}, {"type": "text", "sender": "dealer"}, {"type": "forwarded", "sender": "customer"}]
     a = lambda m, d, w, st: {"msg": m, "phrase": "x", "date": d, "window": w, "status": st}
     assert final_ask([a("m1", "2027-01-15", "evening", "replaced"), a("m3", "2027-01-16", "evening", "dealer_declined"),
-                      a("m4", "2027-01-16", "afternoon", "offer_open")], msgs, [])[1:] == ("2027-01-16", "evening")
+                      a("m4", "2027-01-16", "afternoon", "offer_open")], msgs, [])[1:3] == ("2027-01-16", "evening")
     assert final_ask([a("m1", "2027-01-23", "morning", "dealer_declined"), a("m4", "2027-01-23", "afternoon", "asked")],
-                     msgs, [])[1:] == ("2027-01-23", "morning")   # a dealer offer mislabelled "asked" does not count
-    assert final_ask([a("m2", "2027-01-23", "afternoon", "offer_accepted")], msgs, [])[1:] == ("2027-01-23", "afternoon")
-    assert final_ask([a("m5", "2027-01-18", "morning", "asked")], msgs, []) == (None, None, None)   # forwarded
-    assert final_ask([a("m9", "2027-01-18", "morning", "asked")], msgs, []) == (None, None, None)   # no such message
-    assert final_ask([a("m1", "2027-01-14", "morning", "offer_accepted")], msgs, [])[1:] == ("2027-01-14", "morning")  # own ask the dealer agreed to
-    assert final_ask([a("m3", "2027-01-27", None, "asked")], msgs, [])[1:] == ("2027-01-27", None)  # day, no time
+                     msgs, [])[1:3] == ("2027-01-23", "morning")   # a dealer offer mislabelled "asked" does not count
+    assert final_ask([a("m2", "2027-01-23", "afternoon", "offer_accepted")], msgs, [])[1:3] == ("2027-01-23", "afternoon")
+    assert final_ask([a("m5", "2027-01-18", "morning", "asked")], msgs, []) == (None, None, None, None)   # forwarded
+    assert final_ask([a("m9", "2027-01-18", "morning", "asked")], msgs, []) == (None, None, None, None)   # no such message
+    assert final_ask([a("m1", "2027-01-14", "morning", "offer_accepted")], msgs, [])[1:3] == ("2027-01-14", "morning")  # own ask the dealer agreed to
+    assert final_ask([a("m3", "2027-01-27", None, "asked")], msgs, [])[1:3] == ("2027-01-27", None)  # day, no time
 
 
 def test_two_days_of_month_in_one_phrase_keep_the_models_choice():
@@ -193,3 +225,42 @@ def test_grounding_finds_day_numbers_beside_a_date_marker(text, msg_day, want):
 def test_clock_times_and_amounts_are_not_days():
     named = dates.dates_named("5 baje aaunga, 10,000 km service", date(2027, 1, 12))
     assert not any(d.day in (5, 10) for d in named)
+
+
+def test_caps_net_needs_the_model_to_read_frustration():
+    shout = ["WHAT IS THIS SERVICE, THREE DAYS AND STILL NOT READY"]
+    polite = ["HI SIR MY CAR SERVICE IS DUE PLEASE BOOK FOR SATURDAY MORNING THANKS"]
+    assert policy.escalation(ext(mood="frustrated"), shout)[0] == "angry"   # model under-calls, net catches it
+    assert policy.escalation(ext(mood="neutral"), polite)[0] == "none"      # caps lock is not anger
+
+
+def test_safety_net_skips_praise():
+    assert policy.escalation(ext(mood="positive"), ["your service team is on fire 🔥 thanks"])[0] == "none"
+    assert policy.escalation(ext(mood="neutral"), ["bonnet se dhuan nikal raha hai"])[0] == "safety_risk"
+
+
+def test_a_dealer_offer_accepted_next_day_keeps_the_offers_date():
+    """Dealer offers "kal subah" on the 13th, the customer says "done" on the 14th: kal = the 14th."""
+    from app.llm.reader import to_extraction
+    thread = {"now": "2027-01-14T09:00:00+05:30", "messages": [
+        {"id": "m1", "sender": "customer", "type": "text", "ts": "2027-01-13T10:00:00+05:30", "text": "service karwani hai, slot hai?"},
+        {"id": "m2", "sender": "dealer", "type": "text", "ts": "2027-01-13T10:05:00+05:30", "text": "Kal subah 10 baje aa jaiye"},
+        {"id": "m3", "sender": "customer", "type": "text", "ts": "2027-01-14T08:00:00+05:30", "text": "done"}]}
+    raw = {"intent": "service_booking", "issue_category": "periodic_service", "mood": "neutral",
+           "escalation": "none", "escalation_quote": None, "lead": "none", "lead_quotes": [],
+           "injection": False, "injection_quote": None, "reschedule_without_date": False,
+           "deadline_phrase": None, "deadline_date": None, "deadline_kind": "none",
+           "vehicle_regs": [], "vehicle_models": [], "customer_name": None,
+           "slot_asks": [{"msg": "m2", "phrase": "Kal subah 10 baje", "date": "2027-01-14", "window": "morning",
+                          "status": "offer_accepted"}]}
+    notes = []
+    e = to_extraction(raw, thread, notes)
+    assert e.slot and e.slot.date == "2027-01-14" and e.slot.window == "morning", notes
+
+
+def test_agent_code_never_calls_the_mock_admin_api():
+    """Reading /admin/tickets or resetting the mock from the agent would be cheating; only eval tools may."""
+    from pathlib import Path
+    src = Path(__file__).resolve().parent.parent / "agent" / "app"
+    offenders = [str(p) for p in src.rglob("*.py") if "/admin" in p.read_text()]
+    assert offenders == []

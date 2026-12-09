@@ -1,20 +1,29 @@
 """Deterministic keyword nets. They can only ADD a flag on top of the reader, never remove one.
 
 Escalation recall is a headline metric, so cheap high-precision phrases back up the LLM.
-Deliberately NO anger net: anger words fire on frustrated-but-polite customers, which the
-labels say are not escalations. Patterns are phrases, not single words ('system' alone would
-match 'music system')."""
+No anger-WORD net: anger words fire on frustrated-but-polite customers, which the labels say
+are not escalations; the only anger net is ALL-CAPS shouting, and policy fires it only when
+the model also reads frustration. Patterns are phrases, not single words ('system' alone would
+match 'music system'). Words with an everyday meaning are left to the model: bare "fir" is
+Hinglish for "again", "court" is also a food court, "thana" also means "decided", "आग" starts
+"आगे" (ahead). They only count inside an unmistakably legal phrase ("FIR darj karunga")."""
 import re
 
 _I = re.IGNORECASE
 
+_LEGAL_VERB = r"(?:darj|daraj|file|lodge|register)"  # not karwa/karunga: "fir karwa dunga" is also "I'll get it done again"
 LEGAL = re.compile(
     r"consumer\s*(court|forum)|\blawyer|\bvakeel|\badvocate|legal\s*(notice|action)|"
-    r"police\s*(complaint|station|mein|me\b|ko)|\bFIR\b|\bthana\b|\bcourt\b|"
-    r"वकील|पुलिस|थाना|कोर्ट|उपभोक्ता|कानूनी", _I)
+    r"police\s*(complaint|station|mein|me\b|ko)|"
+    rf"\bFIR\b\W*(?:\w+\W+){{0,2}}{_LEGAL_VERB}|\b(?:darj|file|lodge|register)\W+(?:\w+\W+){{0,2}}FIR\b|"
+    r"\bcourt\s*(?:case|notice|mein|me\b|tak|le\s+ja|jaa?unga|jaa?ungi|jayenge|drag)|(?:take|drag)\s+(?:you|u|them)\s+to\s+court|"
+    r"(?:go|going|gonna|drag\w*|see\s+(?:you|u))\s+(?:to|in)\s+court|\bsue\b|"
+    r"\bka+n+o+o*n+i+\s+(?:karwai|kaarwai|karyavahi|action)|\btha+ne?\s+(?:ja\w*|mein|me\b)|"
+    r"वकील|पुलिस|थाने|थाना|कोर्ट|अदालत|उपभोक्ता|कानूनी|एफआईआर", _I)
 
 SAFETY = re.compile(
-    r"\bsmoke\b|\bsmoking\b|\bdhuan|\bdhuaan|धुआ|\bon fire\b|\bfire\b|aag\s+lag|आग|"
+    r"\bsmoke\b|(?<!no )\bsmoking\b|\bdhuan|\bdhuaan|धुआ|\bfire\b(?!\s*(?:extinguisher|station|alarm|brigade|safety|insurance))|"
+    r"aag\s+lag|आग(?=[\s,.!?।]|$)|"
     r"brakes?\s*(fail|failed|not working|kaam nahi)|spongy|almost (hit|crashed)|\bnear miss|"
     r"unsafe to drive|steering\s*(jam|lock)", _I)
 

@@ -22,8 +22,16 @@ from .ratelimit import Breaker
 ENUMS = {k: set(v.get("enum", [])) - {None} for k, v in SCHEMA["properties"].items() if "enum" in v}
 
 
-def _msg_for(phrase: str | None, thread: dict, now: date) -> tuple[date, str]:
-    """The date and text of the latest customer message containing (part of) the slot phrase."""
+def _msg_for(phrase: str | None, thread: dict, now: date, index: int | None = None) -> tuple[date, str]:
+    """The date and text of the message the slot ask came from: the model's own message index when it
+    gave one (a dealer offer accepted a day later resolves "kal" against the offer), else the latest
+    customer message containing (part of) the slot phrase."""
+    msgs = thread.get("messages") or []
+    if index is not None and 0 <= index < len(msgs):
+        try:
+            return datetime.fromisoformat(msgs[index]["ts"]).date(), msgs[index].get("text") or ""
+        except (KeyError, ValueError, TypeError):
+            pass
     if phrase:
         p = phrase.strip().lower()[:25]
         for m in reversed(thread.get("messages") or []):
@@ -44,8 +52,8 @@ def _msg_for(phrase: str | None, thread: dict, now: date) -> tuple[date, str]:
 LIVE_ASKS = {"asked", "dealer_declined", "offer_accepted"}   # replaced and unaccepted offers never book
 
 
-def final_ask(asks, msgs: list[dict], notes: list) -> tuple[str | None, str | None, str | None]:
-    """(phrase, date, window) of the latest ask that still stands, by message order. Asks the model places
+def final_ask(asks, msgs: list[dict], notes: list) -> tuple[str | None, str | None, str | None, int | None]:
+    """(phrase, date, window, message index) of the latest ask that still stands, by message order. Asks the model places
     in forwarded text, or in a message that does not exist, are skipped (injection defence)."""
     live = []
     for n, a in enumerate(asks if isinstance(asks, list) else []):
@@ -64,16 +72,17 @@ def final_ask(asks, msgs: list[dict], notes: list) -> tuple[str | None, str | No
         notes.append("slot asks: " + "; ".join(f"{a.get('msg')} {a.get('date')} {a.get('window')} {a.get('status')}"
                                                for a in asks if isinstance(a, dict))[:300])
     if not live:
-        return None, None, None
-    a = max(live, key=lambda x: (x[0], x[1]))[2]
+        return None, None, None, None
+    i, _, a = max(live, key=lambda x: (x[0], x[1]))
     w = a.get("window") if a.get("window") in ("morning", "afternoon", "evening") else None
-    return a.get("phrase") or None, a.get("date") or None, w
+    return a.get("phrase") or None, a.get("date") or None, w, i
 
 
 def to_extraction(raw: dict, thread: dict, notes: list) -> Extraction:
     if "slot_asks" in raw:   # current prompt; a raw dict with slot_phrase/date/window (replays, tests) is used as is
         raw = {**raw}
-        raw["slot_phrase"], raw["slot_date"], raw["slot_window"] = final_ask(raw["slot_asks"], thread.get("messages") or [], notes)
+        raw["slot_phrase"], raw["slot_date"], raw["slot_window"], raw["slot_msg"] = final_ask(
+            raw["slot_asks"], thread.get("messages") or [], notes)
     missing = [k for k in SCHEMA["required"] if k not in raw and not (k == "slot_asks" and "slot_phrase" in raw)]
     if missing:
         raise ValueError(f"missing fields: {missing}")
@@ -105,7 +114,7 @@ def to_extraction(raw: dict, thread: dict, notes: list) -> Extraction:
     slot = None
     phrase = raw.get("slot_phrase") or ""
     if phrase or raw.get("slot_date"):
-        msg_day, msg_text = _msg_for(phrase, thread, now)
+        msg_day, msg_text = _msg_for(phrase, thread, now, raw.get("slot_msg"))
         llm_d = None
         try:
             llm_d = date.fromisoformat(raw["slot_date"]) if raw.get("slot_date") else None

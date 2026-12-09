@@ -1,0 +1,10 @@
+D061: mood neutral!=frustrated
+D064: intent complaint!=pickup_drop
+D066: needs_human (abstain ok=True)
+D068: needs_human (abstain ok=True)
+D084: mood positive!=neutral
+D086: intent service_booking!=status_query; issue_category ac!=none
+D090: mood neutral!=frustrated
+D092: vehicle.reg_number None!=KA03MC4411
+D095: urgency low!=high; requested_slot None!={'date': '2027-01-14', 'window': 'morning'}; booking ('not_needed', None)!=('booked', 'S0114M')
+D100: mood neutral!=frustrated

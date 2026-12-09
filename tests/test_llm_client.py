@@ -61,7 +61,34 @@ async def test_all_hung_raises_logged_error_not_bare_timeout():
     async with make(handler) as h:
         with pytest.raises(C.LLMError) as ei:
             await LLMReader(h, Breaker(rpm=6000), TARGETS)(THREAD, time.monotonic() + 60)
-    assert [e["kind"] for e in ei.value.log] == ["timeout", "timeout"]
+    assert [e["kind"] for e in ei.value.log] == ["timeout", "timeout", "timeout"]   # last target gets one retry
+
+
+async def test_single_target_retries_once_after_a_timeout():
+    """A grader's setup has one key and no fallback: one hung call must not mean a rules-only ticket."""
+    n = []
+
+    async def handler(req):
+        n.append(1)
+        if len(n) == 1:
+            await asyncio.sleep(5)
+        return completion(json.dumps(GOOD), "primary")
+
+    async with make(handler) as h:
+        ext, u = await LLMReader(h, Breaker(rpm=6000), TARGETS[:1])(THREAD, time.monotonic() + 60)
+    assert ext.intent == "service_booking" and ext.source == "llm"
+    assert [e.get("kind") for e in u["_llm_log"]] == ["timeout", None]
+    assert u["llm_calls"] == 2
+
+
+async def test_no_retry_when_a_full_attempt_no_longer_fits():
+    async def handler(req):
+        await asyncio.sleep(5)
+
+    async with make(handler) as h:
+        with pytest.raises(C.LLMError) as ei:
+            await LLMReader(h, Breaker(rpm=6000), TARGETS[:1])(THREAD, time.monotonic() + 5.8)
+    assert [e["kind"] for e in ei.value.log] == ["timeout"]
 
 
 async def test_daily_quota_opens_breaker_and_skips_model():
@@ -124,3 +151,40 @@ async def test_cache_is_off_without_env(monkeypatch):
         await reader(THREAD, time.monotonic() + 60)
         await reader(THREAD, time.monotonic() + 60)
     assert len(hits) == 2
+
+
+SCHEMA_T = [C.Target("gemini", "gemini-test-lite", "k")]   # a model the client sends json_schema to
+
+
+async def test_schema_refusal_falls_back_to_json_object_and_sticks():
+    C._NO_SCHEMA.clear()
+    bodies = []
+
+    async def handler(req):
+        body = json.loads(req.content)
+        bodies.append(body["response_format"]["type"])
+        if body["response_format"]["type"] == "json_schema":
+            return httpx.Response(400, json={"error": {"message": "json_schema is not supported for this model"}})
+        return completion(json.dumps(GOOD), "primary")
+
+    async with make(handler) as h:
+        ext, u = await LLMReader(h, Breaker(rpm=6000), SCHEMA_T)(THREAD, time.monotonic() + 60)
+        assert ext.intent == "service_booking"
+        assert bodies == ["json_schema", "json_object"] and u["llm_calls"] == 1
+        await LLMReader(h, Breaker(rpm=6000), SCHEMA_T)(THREAD, time.monotonic() + 60)
+        assert bodies[2:] == ["json_object"]                 # the next thread goes straight to json_object
+    C._NO_SCHEMA.clear()
+
+
+async def test_a_400_not_about_the_schema_still_raises():
+    C._NO_SCHEMA.clear()
+    bodies = []
+
+    async def handler(req):
+        bodies.append(json.loads(req.content)["response_format"]["type"])
+        return httpx.Response(400, json={"error": {"message": "invalid temperature"}})
+
+    async with make(handler) as h:
+        with pytest.raises(C.LLMError):
+            await LLMReader(h, Breaker(rpm=6000), SCHEMA_T)(THREAD, time.monotonic() + 60)
+    assert "json_object" not in bodies and not C._NO_SCHEMA

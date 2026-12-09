@@ -230,3 +230,36 @@ Live calls, 0 cached answers, default tool failures and delays, every thread ser
   - D020 payment vs complaint and D042 booking vs pickup, in run 2 only;
   - the two-car abstain threads D002 and D060.
 - **Retries.** 4–6 Gemini requests per run failed at the HTTP level and were retried on the same model. Nothing was generated for them, so they are not counted as LLM calls. The earlier final runs had the same rate (4–7).
+
+## Round 3 (10 Dec): a grader-style audit, then fixes
+A griller agent audited the repo against the brief's rubric, and a defender agent checked every finding against the code. The user picked the fixes. None of them changes the prompt.
+
+### C8: keyword nets leave everyday words to the model (kept)
+Reproduced false alarms:
+- "fir se" / "fir bhi" (Hinglish for "again") and "food court" fired the legal net;
+- "आगे" (ahead) and "fire extinguisher" fired the safety net;
+- a polite all-caps SMS fired the anger net.
+
+On all 130 labelled threads, every legal and safety label is already caught by an unmistakable phrase. Bare FIR, court and thana never decide an escalation there.
+
+The fix:
+- **Legal:** these words now count only inside a legal phrase: "FIR darj/file/lodge", "court mein le jaunga", "see you in court", "sue", "kanooni karwai", "thane jaunga". Otherwise the model judges intent and tone. The user's point: capitals are unreliable, so they cannot decide.
+- **Safety:** tighter word forms, and the net is skipped when the model reads the customer as happy ("service on fire 🔥").
+- **Caps:** the net fires only when the model reads frustration or anger. When the model under-called D058 (m9_final_r2) it still said "frustrated", so that catch is kept.
+
+A scan of all 130 threads finds legal hits only on the 5 legal threads. Replays of final2_all_r1/r2, final2_unlabelled_r1, fresh_r1 and slots_fresh_r3 are unchanged.
+
+### C9: a slot's date is checked against the message the ask came from (kept)
+A dealer offers "kal subah" on the 13th and the customer says "done" on the 14th. Before, the date check read "kal" against the customer's message, moved the model's correct 14th to the 15th, and then dropped it. Now the ask's own message index is used. A unit test fails on the old code and passes on the new. Replay cannot exercise this: it feeds stored final slots, not the model's list of asks.
+
+### R2: one retry after a timeout on the last model (kept)
+With only a Gemini key (the grader's setup), a timeout used to end in a rules-only ticket. The last model now gets one retry if a full 25 s attempt still fits the budget. A retried thread counts 2 LLM calls.
+
+### Reliability and hygiene
+- create_ticket failures are classified `not_committed` / `unknown` and sent to a human.
+- Identical in-flight requests share one run.
+- Strict-schema refusal falls back to json_object, and the fallback sticks.
+- API keys are scrubbed from error text.
+- A test checks that the agent never calls `/admin`.
+- Tests now run against the real mock app, including the last-place race.
+- Details: `docs/SECURITY.md`, "Reliability".

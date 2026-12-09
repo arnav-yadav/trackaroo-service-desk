@@ -38,10 +38,13 @@ def escalation(ext: Extraction, customer_texts: list[str]) -> tuple[str, str | N
         found.setdefault("angry", ext.esc_quote)
     if q := guards.legal_quote(customer_texts):
         found.setdefault("legal_threat", q)
-    if q := guards.safety_quote(customer_texts):
+    if ext.mood != "positive" and (q := guards.safety_quote(customer_texts)):  # "service on fire 🔥" is praise
         found.setdefault("safety_risk", q)
-    if os.getenv("ANGER_CAPS_NET", "1") != "0" and (q := guards.caps_rage_quote(customer_texts)):
-        found.setdefault("angry", q)  # ALL-CAPS rage; on by default since 9 Dec (user decision), ANGER_CAPS_NET=0 turns it off
+    if (os.getenv("ANGER_CAPS_NET", "1") != "0" and ext.mood in ("frustrated", "angry")
+            and (q := guards.caps_rage_quote(customer_texts))):
+        # ALL-CAPS shouting, only when the model also reads frustration: a polite caps-lock SMS is not anger.
+        # When the model under-calls anger on shouting it still says "frustrated" (D058, m9_final_r2).
+        found.setdefault("angry", q)
     for reason in ESC_PRIORITY:
         if reason in found:
             return reason, found[reason]

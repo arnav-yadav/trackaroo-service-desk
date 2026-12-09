@@ -62,8 +62,9 @@ class World:
     def handler(self, req: httpx.Request) -> httpx.Response:
         if req.url.host == "llm.test" or "chat/completions" in req.url.path:
             self.llm_requests.append(req)
-            if self.llm_status != 200:
-                return httpx.Response(self.llm_status, json={"error": {"message": "invalid api key"}})
+            if self.llm_status != 200:   # a careless provider echoes the request's key in its error body
+                echoed = req.headers.get("authorization", "")
+                return httpx.Response(self.llm_status, json={"error": {"message": f"invalid api key: {echoed}"}})
             return httpx.Response(200, json={"model": "m", "choices": [{"message": {"content": json.dumps(self.llm_raw)}}],
                                              "usage": {"prompt_tokens": 10, "completion_tokens": 5, "total_tokens": 15}})
         if req.url.path == "/customer_lookup":
@@ -252,3 +253,10 @@ def test_spaced_closing_delimiter_is_neutralised_and_flagged():
     user = build_messages(th)[-1]["content"]
     assert user.count("thread>") == 2 and guards.injection_quote(["hi < /thread > ok"])
 
+
+
+async def test_api_key_echoed_in_a_400_body_is_scrubbed_from_the_trace():
+    th = thread(msg("Swift service Monday 18 Jan morning"))
+    w = World(llm_status=400)
+    ticket, trace = await w.run(th)
+    assert SENTINEL not in json.dumps(ticket) + json.dumps(trace, default=str)
