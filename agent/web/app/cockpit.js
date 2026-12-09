@@ -208,8 +208,9 @@
         el("span", { class: `pill pill--sit s-${s}` }, svg(ICON[s], 13, 2), r.handover ? t("passed") : t("sit_" + s)),
         has(r.escalation) ? el("span", { class: "pill pill--crit" }, svg(ICON.alert, 12, 2), t("pill_" + r.escalation)) : null,
         r.injection ? el("span", { class: "pill pill--crit", title: t("shield") }, svg(ICON.shield, 12, 2), t("pill_injection")) : null,
-        s !== "lead" && has(r.lead) ? el("span", { class: "pill pill--lead" }, svg(ICON.lead, 12, 2), t("sit_lead")) : null),
-      el("div", { class: "car", text: [r.vehicle || t("noCar"), b === "done" ? null : wants(r)].filter(Boolean).join(" · ") }));
+        s !== "lead" && has(r.lead) ? el("span", { class: "pill pill--lead" }, svg(ICON.lead, 12, 2), t("sit_lead")) : null,
+        b !== "done" ? el("span", { class: "pill pill--about", text: wants(r) }) : null),
+      el("div", { class: "car", text: r.vehicle || t("noCar") }));
   }
   function pendingRow(p) {
     const failed = !!p.error;

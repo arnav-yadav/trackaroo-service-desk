@@ -513,3 +513,15 @@ html[data-grade="dark"] {
 .listpane .tile--cross::before { display: none; }
 .listpane .tile.zero { opacity: .55; }
 .listhead { padding-top: 2px; }
+
+/* red and yellow only: "Reply needed" is a vivid yellow fill with dark text (yellow text would be unreadable) */
+:root, html[data-grade="light"] { --reply: #f5c200; --reply-soft: rgba(245, 194, 0, .24); --reply-ink: #2b2100; --reply-text: #866a00; }
+html[data-grade="dark"] { --reply: #ffd43b; --reply-soft: rgba(255, 212, 59, .18); --reply-ink: #2b2100; --reply-text: #ffd43b; }
+.pill--sit.s-reply { background: var(--reply); color: var(--reply-ink); }
+.listpane .tile.s-reply .w, .listpane .tile.s-reply .n { color: var(--reply-ink); }
+html[data-grade="dark"] .listpane .tile.s-reply:not([aria-pressed="true"]) .w, html[data-grade="dark"] .listpane .tile.s-reply:not([aria-pressed="true"]) .n { color: var(--reply); }
+.listpane .tile.s-reply .ico { background: var(--reply-ink); }
+html[data-grade="dark"] .listpane .tile.s-reply .ico { background: var(--reply); }
+.banner.s-reply .sit { color: var(--reply-text); }
+/* what it is about: its own clear pill (Complaint · tyres, Service, Car status) */
+.pill--about { background: var(--panel); color: var(--ink); border: 1px solid var(--line-strong); font-weight: 600; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
