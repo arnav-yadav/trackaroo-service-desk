@@ -395,7 +395,8 @@
     }
     const label = k => t("key_" + k), words = k => t(k);
     const convo = el("section", { class: "convo", "aria-label": t("wrote") },
-      el("div", { class: "convo-head" }, el("h2", { text: t("wrote") }), el("span", { text: `${msgs.length}` })), messages(d, label, words));
+      el("div", { class: "convo-head" }, el("h2", { text: t("wrote") }), el("span", { text: `${msgs.length}` })), messages(d, label, words),
+      (tk.booking || {}).ticket_id ? el("p", { class: "filed" }, el("span", { text: t("filedAs") }), el("b", { class: "mono", text: tk.booking.ticket_id })) : null);
     const nextBtn = el("div", { class: "next" }, el("button", { class: "btn", type: "button", onclick: () => goNext(false) }, t("next"), svg(ICON.next, 18)));
     put($("#detail"), el("div", { class: "split" }, convo, el("article", { class: `focus s-${s}` }, back, banner, person, facts, notes, actions, reply, nextBtn)));
     const c = $("#detail .convo"); if (c) c.scrollTop = c.scrollHeight;   // newest message in view, the whole thread above it

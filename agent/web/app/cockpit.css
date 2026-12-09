@@ -581,3 +581,7 @@ html, body { background: var(--ground); }
 .tech .field { background: var(--ground); border-radius: 8px; }
 .trace .pip { background: var(--raise); }
 @media (max-width: 900px) { .listpane { border-right: 0; } }
+/* the end of the conversation says where it went: a hairline with the ticket number, the thread's last stop */
+.filed { max-width: 760px; display: flex; align-items: center; gap: 10px; margin: 18px 0 0; color: var(--muted); font-size: 13px; }
+.filed::before, .filed::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+.filed b { color: var(--ink-2); font-weight: 600; }
