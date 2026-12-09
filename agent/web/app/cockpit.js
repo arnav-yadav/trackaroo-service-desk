@@ -390,11 +390,11 @@
         s !== "done" ? el("button", { class: "btn", type: "button", onclick: openPass }, svg(ICON.hand, 18), t("passOn")) : null);
     }
     const label = k => t("key_" + k), words = k => t(k);
-    const multi = msgs.length > 1;
-    const latest = el("section", { class: "wrote" }, el("h2", { text: multi ? t("latest") : t("wrote") }), messages(d, label, words, multi));
-    const wrote = multi ? el("details", { class: "wrote convo" }, el("summary", { text: `${t("fullConvo")} (${msgs.length})` }), messages(d, label, words)) : null;
+    const convo = el("section", { class: "convo", "aria-label": t("wrote") },
+      el("div", { class: "convo-head" }, el("h2", { text: t("wrote") }), el("span", { text: `${msgs.length}` })), messages(d, label, words));
     const nextBtn = el("div", { class: "next" }, el("button", { class: "btn", type: "button", onclick: () => goNext(false) }, t("next"), svg(ICON.next, 18)));
-    put($("#detail"), el("article", { class: `focus s-${s}` }, back, banner, person, facts, latest, notes, actions, reply, wrote, nextBtn));
+    put($("#detail"), el("div", { class: "split" }, convo, el("article", { class: `focus s-${s}` }, back, banner, person, facts, notes, actions, reply, nextBtn)));
+    const c = $("#detail .convo"); if (c) c.scrollTop = c.scrollHeight;   // newest message in view, the whole thread above it
   }
 
   /* ---------- the advisor's actions ---------- */
