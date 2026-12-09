@@ -2,7 +2,7 @@
    Built for a service advisor on a laptop all day (1366×768 first). Five situations, each one colour +
    one icon + one word, used the same way in the tiles, the list and the open customer; colour is
    never the only signal. Body 16px, nothing under 13px, buttons 40px+. Light is the default grade.
-   The background is two slow corner glows and a faint car drawing; text always sits on a panel. */
+   The background is one calm ground for the whole desk (see "One ground" at the end). */
 
 :root, html[data-grade="light"] {
   --bg: #f3efea;
@@ -562,3 +562,22 @@ html[data-grade="dark"] .listpane .tile.s-reply:not([aria-pressed="true"]) .w, h
 }
 .welcome.tour .tour-langs { display: flex; margin-bottom: 14px; }
 .welcome.tour .tour-langs button { flex: 1; }
+/* ===== One ground (overnight, 10 Dec): the header, the list, the conversation and the customer card share one
+   calm surface, split by hairlines only. Things you read or press (messages, the ready reply, the search box,
+   the open customer, buttons) sit on raised white, so the eye goes to them and not to the panels. ===== */
+:root, html[data-grade="light"] { --ground: #f7f6f3; }
+html[data-grade="dark"] { --ground: #13151a; }
+html, body { background: var(--ground); }
+.top, .summary, .right .summary, .pane, .listpane, .detail, .convo-head, .focus, .focus > .actions { background: var(--ground); }
+.btn:not(.btn--accent):not(.btn--main):not(.btn--quiet) { background: var(--raise); }
+.listhead input { background: var(--raise); }
+.row:hover { background: color-mix(in srgb, var(--raise) 65%, transparent); }
+.row[aria-current="true"] { background: var(--raise); box-shadow: inset 0 0 0 1px var(--line-strong); }
+.reply { background: var(--raise); }
+.reply blockquote { background: var(--ground); }
+.msg--dealer .bubble { background: color-mix(in srgb, var(--raise) 55%, var(--ground)); }
+/* Behind the scenes on the same ground: each block is one raised card, the fields inside sit on the ground tone */
+.tech .card { background: var(--raise); border-radius: 10px; }
+.tech .field { background: var(--ground); border-radius: 8px; }
+.trace .pip { background: var(--raise); }
+@media (max-width: 900px) { .listpane { border-right: 0; } }
