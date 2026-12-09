@@ -32,6 +32,9 @@ class Store:
                 trace_id TEXT PRIMARY KEY, thread_id TEXT, ts REAL, source TEXT,
                 thread TEXT, ticket TEXT, trace TEXT, handover TEXT)""")
             self.db.execute("CREATE INDEX IF NOT EXISTS runs_ts ON runs(ts)")
+            cols = {c[1] for c in self.db.execute("PRAGMA table_info(runs)")}
+            if "done" not in cols:  # added with the advisor's "done" button; older DBs gain it here
+                self.db.execute("ALTER TABLE runs ADD COLUMN done REAL")
         if seed and seed.exists() and self.count() == 0:
             self._seed(seed)
 
@@ -49,7 +52,8 @@ class Store:
         try:
             with self.lock, self.db:
                 self.db.execute(
-                    "INSERT OR REPLACE INTO runs VALUES (?,?,?,?,?,?,?,NULL)",
+                    "INSERT OR REPLACE INTO runs(trace_id, thread_id, ts, source, thread, ticket, trace) "
+                    "VALUES (?,?,?,?,?,?,?)",
                     (trace["trace_id"], str(trace.get("thread_id")), trace.get("ts") or time.time(), source,
                      json.dumps(thread, ensure_ascii=False), json.dumps(ticket, ensure_ascii=False),
                      json.dumps(trace, ensure_ascii=False, default=str)))
@@ -91,3 +95,10 @@ class Store:
             cur = self.db.execute("UPDATE runs SET handover = ? WHERE trace_id = ?",
                                   (json.dumps(h) if h else None, trace_id))
         return {"trace_id": trace_id, "handover": h} if cur.rowcount else None
+
+    def set_done(self, trace_id: str, on: bool) -> dict | None:
+        """The advisor finished with this customer (cockpit state only, like the handover)."""
+        at = time.time() if on else None
+        with self.lock, self.db:
+            cur = self.db.execute("UPDATE runs SET done = ? WHERE trace_id = ?", (at, trace_id))
+        return {"trace_id": trace_id, "done": at} if cur.rowcount else None

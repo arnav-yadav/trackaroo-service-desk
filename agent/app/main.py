@@ -138,7 +138,7 @@ async def get_trace(request: Request, trace_id: str):
     if not row:
         return JSONResponse({"error": "not found"}, status_code=404)
     return {**row["trace"], "thread": row["thread"], "ticket_out": row["ticket"],
-            "source": row["source"], "handover": row["handover"]}
+            "source": row["source"], "handover": row["handover"], "done": row.get("done")}
 
 
 @app.get("/api/traces")
@@ -158,9 +158,14 @@ def queue_item(r: dict) -> dict:
     t, k, th = r["trace"], r["ticket"], r["thread"]
     msgs = [m for m in th.get("messages", []) if isinstance(m, dict)]
     last = next((m for m in reversed(msgs) if m.get("sender") == "customer"), msgs[-1] if msgs else {})
+    slot = k.get("requested_slot") or {}
     return {
         "trace_id": r["trace_id"], "thread_id": r["thread_id"], "ts": r["ts"], "source": r["source"],
-        "handover": r["handover"], "customer": (t.get("customer") or {}).get("name"),
+        "handover": r["handover"], "done": r.get("done"), "customer": (t.get("customer") or {}).get("name"),
+        "last_ts": last.get("ts"), "issue": k.get("issue_category"),
+        "slot_date": slot.get("date"), "slot_window": slot.get("window"),
+        "slot_rejected": bool((t.get("ticket") or {}).get("slot_rejected")),
+        "reg": (k.get("vehicle") or {}).get("reg_number"),
         "channel": last.get("channel"), "snippet": (last.get("text") or "")[:140], "messages": len(msgs),
         "intent": k.get("intent"), "urgency": k.get("urgency"), "mood": k.get("mood"),
         "escalation": (k.get("escalation") or {}).get("reason"), "booking": (k.get("booking") or {}).get("status"),
@@ -216,6 +221,18 @@ async def handover(request: Request, trace_id: str):
     on = bool(body.get("on", True)) if isinstance(body, dict) else True
     note = str(body.get("note") or "") if isinstance(body, dict) else ""
     out = request.app.state.store.set_handover(trace_id, on, note)
+    return out if out else JSONResponse({"error": "not found"}, status_code=404)
+
+
+@app.post("/api/done/{trace_id}")
+async def done(request: Request, trace_id: str):
+    """The advisor's main button ("I called them", "I replied"...): cockpit state only."""
+    try:
+        body = await request.json() if await request.body() else {}
+    except ValueError:
+        body = {}
+    on = bool(body.get("on", True)) if isinstance(body, dict) else True
+    out = request.app.state.store.set_done(trace_id, on)
     return out if out else JSONResponse({"error": "not found"}, status_code=404)
 
 

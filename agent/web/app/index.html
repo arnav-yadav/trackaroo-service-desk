@@ -1,74 +1,87 @@
 <!DOCTYPE html>
-<html lang="en" data-grade="dark">
+<html lang="en" data-grade="light">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Cockpit · Trackaroo Desk</title>
-<meta name="description" content="The service advisor's cockpit: every customer thread filed as one ticket, with the exact words behind each decision.">
-<meta name="theme-color" content="#0e1017">
+<title>Desk · Trackaroo Desk</title>
+<meta name="description" content="The service advisor's desk: every customer message sorted into what to do next, with a ready reply in the customer's language.">
+<meta name="theme-color" content="#f3efea">
 <script>
-  // set the grade before first paint (no flash): saved choice, else the OS preference
+  // grade and language before first paint (no flash). Light is the default: showroom daylight.
   (function () {
-    var g = new URLSearchParams(location.search).get("grade");
-    if (!g) { try { g = localStorage.getItem("desk-theme"); } catch (e) {} }
-    if (g !== "dark" && g !== "light") g = matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark";
-    document.documentElement.setAttribute("data-grade", g);
+    var p = new URLSearchParams(location.search), g = p.get("grade"), l = p.get("lang");
+    try { g = g || localStorage.getItem("desk-theme"); l = l || localStorage.getItem("desk-lang"); } catch (e) {}
+    if (g !== "dark" && g !== "light") g = "light";
+    if (l !== "hi" && l !== "hl") l = "en";
+    var h = document.documentElement;
+    h.setAttribute("data-grade", g);
+    h.setAttribute("lang", l === "hi" ? "hi" : l === "hl" ? "hi-Latn" : "en");
   })();
 </script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Urbanist:wght@400..700&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Urbanist:wght@400..800&family=Noto+Sans+Devanagari:wght@400..700&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/assets/desk-theme.css">
 <link rel="stylesheet" href="/app/cockpit.css">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2356c9a2'/%3E%3Cpath d='M9 10h14M9 16h10M9 22h6' stroke='%230e1017' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2300694d'/%3E%3Cpath d='M9 10h14M9 16h10M9 22h6' stroke='%23fff' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E">
 </head>
 <body>
+<!-- the quiet background: two soft corner glows and a faint car-and-spanner drawing; panels sit on solid surfaces above it -->
+<div class="bg" aria-hidden="true">
+  <i class="glow glow--a"></i><i class="glow glow--b"></i>
+  <svg class="motif" viewBox="0 0 220 150" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M12 98h12a16 16 0 0 1 32 0h78a16 16 0 0 1 32 0h16v-17c0-7-5-11-12-12l-30-5-24-21c-5-4-10-6-17-6H55c-7 0-12 3-16 8L24 66c-7 1-12 6-12 13z"/>
+    <circle cx="40" cy="98" r="11"/><circle cx="150" cy="98" r="11"/>
+    <path d="M78 44H60c-4 0-6 1-8 4L41 63h37zM88 44v19h48l-17-14c-3-3-6-5-11-5z"/>
+    <path d="M150 120l34-34a13 13 0 0 1 17-17l-8 8 2 7 7 2 8-8a13 13 0 0 1-17 17l-34 34a5 5 0 0 1-7-7z" transform="translate(-6 -64)"/>
+  </svg>
+</div>
+
 <div class="shell">
   <header class="top">
     <a class="brand" href="/" aria-label="Trackaroo Desk home">
-      <svg width="26" height="26" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="var(--accent)"/><path d="M9 10h14M9 16h10M9 22h6" stroke="var(--accent-ink)" stroke-width="3" stroke-linecap="round"/></svg>
-      <b>Trackaroo Desk</b><span>Cockpit</span>
+      <svg width="30" height="30" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="var(--brand)"/><path d="M9 10h14M9 16h10M9 22h6" stroke="var(--panel)" stroke-width="3" stroke-linecap="round"/></svg>
+      <span><b>Trackaroo Desk</b><small data-t="brandSub">Service desk</small></span>
     </a>
-    <div class="search">
-      <label class="sr" for="q">Search tickets</label>
-      <input id="q" type="search" placeholder="Search name, reg, words…" autocomplete="off">
-      <kbd>/</kbd>
-    </div>
     <div class="spacer"></div>
-    <section class="meter" id="meter" aria-label="Live meter: latency and LLM use for recent threads"></section>
-    <button class="btn btn--primary" id="run" type="button"><svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2v12M2 8h12" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span class="label">Run a thread</span> <kbd>n</kbd></button>
-    <button class="btn btn--icon" id="grade" type="button" aria-label="Switch to light mode" title="Theme (t)"></button>
-    <button class="btn btn--icon" id="helpbtn" type="button" aria-label="Keyboard shortcuts" title="Shortcuts (?)">?</button>
+    <nav class="views" aria-label="View">
+      <button type="button" data-view="desk" aria-pressed="true" data-t="viewDesk">Desk</button>
+      <button type="button" data-view="tech" aria-pressed="false" data-t="viewTech">Behind the scenes</button>
+    </nav>
+    <button class="btn" id="try" type="button" title="Add a test message"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.5v11M2.5 8h11" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span data-t="tryMsg">Try a message</span></button>
+    <div class="langs" role="group" aria-label="Language" id="langs">
+      <button type="button" data-lang="en" lang="en">EN</button>
+      <button type="button" data-lang="hi" lang="hi">हिंदी</button>
+      <button type="button" data-lang="hl" lang="hi-Latn">Hinglish</button>
+    </div>
+    <button class="btn btn--icon" id="grade" type="button" aria-label="Switch to dark mode"></button>
+    <button class="btn btn--icon" id="helpbtn" type="button" aria-label="Help">?</button>
   </header>
 
+  <section class="summary" aria-label="Today">
+    <p class="greet" id="greet" aria-live="polite"></p>
+    <div class="tiles" id="tiles" role="group" aria-label="Situations"></div>
+  </section>
+
   <main class="work" id="work" data-view="list">
-    <section class="col queue" aria-label="Ticket queue">
-      <div class="tabs" role="tablist" aria-label="Filter the queue" id="tabs"></div>
-      <ul class="list" id="list" role="listbox" aria-label="Tickets" tabindex="0"></ul>
+    <section class="pane listpane" aria-label="Customers">
+      <div class="listhead">
+        <input id="q" type="search" autocomplete="off" aria-label="Search">
+        <div class="showing" id="showing"></div>
+      </div>
+      <ul class="list" id="list" aria-label="Customers"></ul>
     </section>
-    <div class="detail" id="detail">
-      <section class="col convo" id="convo" aria-label="Conversation"></section>
-      <aside class="col card" id="card" aria-label="Ticket and reasons"></aside>
-    </div>
+    <section class="pane detail" id="detail" aria-label="Customer"></section>
   </main>
 </div>
 
-<dialog id="help" aria-labelledby="help-h">
-  <h2 id="help-h">Keyboard</h2>
-  <table>
-    <tr><td><kbd>j</kbd> <kbd>k</kbd></td><td>Next / previous ticket</td></tr>
-    <tr><td><kbd>1</kbd>–<kbd>5</kbd></td><td>Switch queue filter</td></tr>
-    <tr><td><kbd>h</kbd></td><td>Hand over to an advisor (again to undo)</td></tr>
-    <tr><td><kbd>w</kbd></td><td>Show the words behind the next flag</td></tr>
-    <tr><td><kbd>/</kbd></td><td>Search</td></tr>
-    <tr><td><kbd>n</kbd></td><td>Run a new thread</td></tr>
-    <tr><td><kbd>t</kbd></td><td>Light or dark</td></tr>
-    <tr><td><kbd>Esc</kbd></td><td>Close, back to the queue</td></tr>
-  </table>
-  <form method="dialog" style="margin-top:14px;text-align:right"><button class="btn">Close</button></form>
-</dialog>
+<dialog id="welcome" class="dlg welcome" aria-labelledby="w-title"></dialog>
+<dialog id="pass" class="dlg" aria-labelledby="p-title"></dialog>
+<dialog id="compose" class="dlg compose" aria-labelledby="c-title"></dialog>
+<dialog id="help" class="dlg" aria-labelledby="h-title"></dialog>
 <div class="tip" id="tip" hidden></div>
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+<script src="/app/strings.js" defer></script>
 <script src="/app/cockpit.js" defer></script>
 </body>
 </html>

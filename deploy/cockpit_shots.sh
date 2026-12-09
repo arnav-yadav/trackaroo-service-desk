@@ -14,7 +14,7 @@ mkdir -p "$out"
 for grade in dark light; do
   "$chrome" --headless=new --disable-gpu --hide-scrollbars --no-first-run --user-data-dir="$profile" \
     --force-device-scale-factor=2 --window-size=1440,900 --virtual-time-budget=6000 \
-    --screenshot="$out/cockpit-$grade.png" "$url/app/?grade=$grade#/t/$trace" >/dev/null 2>&1
+    --screenshot="$out/cockpit-$grade.png" "$url/app/?tour=0&grade=$grade#/t/$trace" >/dev/null 2>&1
   cwebp -quiet -q 82 "$out/cockpit-$grade.png" -o "$out/cockpit-$grade.webp" && rm "$out/cockpit-$grade.png"
 done
 rm -rf "$profile"

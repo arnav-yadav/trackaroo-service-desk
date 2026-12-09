@@ -60,6 +60,21 @@ def test_handover_on_off_and_unknown():
     assert s.set_handover("nope", True) is None
 
 
+def test_done_on_off_and_old_db_gains_the_column(tmp_path):
+    import sqlite3
+    db = tmp_path / "old.db"
+    old = sqlite3.connect(db)
+    old.execute("CREATE TABLE runs(trace_id TEXT PRIMARY KEY, thread_id TEXT, ts REAL, source TEXT, "
+                "thread TEXT, ticket TEXT, trace TEXT, handover TEXT)")
+    old.commit(); old.close()
+    s = store.Store(str(db), seed=None)
+    s.save(*row(1))
+    assert s.get("tr1")["done"] is None
+    assert s.set_done("tr1", True)["done"] and s.get("tr1")["done"]
+    assert s.set_done("tr1", False)["done"] is None and s.get("tr1")["done"] is None
+    assert s.set_done("nope", True) is None
+
+
 def test_demo_limiter_per_ip_and_daily(monkeypatch):
     monkeypatch.setattr(main, "DEMO_PER_IP_HOUR", 2)
     monkeypatch.setattr(main, "DEMO_DAILY_CAP", 3)
@@ -90,6 +105,10 @@ async def test_queue_metrics_and_handover_api(client):
     assert (await client.post("/api/handover/tr2", json={"note": "call back"})).json()["handover"]["note"] == "call back"
     assert (await client.get("/api/trace/tr2")).json()["handover"]["note"] == "call back"
     assert (await client.post("/api/handover/zzz")).status_code == 404
+    assert (await client.post("/api/done/tr1", json={"on": True})).json()["done"]
+    assert [x["done"] is not None for x in (await client.get("/api/queue")).json()] == [False, False, True]
+    assert (await client.post("/api/done/tr1", json={"on": False})).json()["done"] is None
+    assert (await client.post("/api/done/zzz")).status_code == 404
 
 
 async def test_try_endpoint_is_rate_limited(client, monkeypatch):
