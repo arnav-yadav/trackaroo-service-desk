@@ -1,6 +1,6 @@
 # Decisions
 
-*Draft, 9 Dec. Numbers are from dev_40 unless marked. Full log: `docs/EXPERIMENTS.md`. Security: `docs/SECURITY.md`.*
+*9 Dec. Final numbers: `results.json` (held-out 20, worse of two final runs: field accuracy 96.3%, intent F1 0.969). Tables below are from dev_40 unless marked. Full log: `docs/EXPERIMENTS.md`. Security: `docs/SECURITY.md`.*
 
 ## Design in one line
 Rules first, LLM second: **one structured LLM call per thread** extracts facts and verbatim quotes. It never sees the database. Code then decides everything that acts or is scored as policy: identity, vehicle, urgency, booking, escalation priority and needs_human. Exactly one idempotent ticket per thread, on every path.
@@ -32,7 +32,7 @@ The pick follows a rule fixed before the runs: the best dev accuracy among model
 
 ## Where it still fails
 - **Borderline judgements vary between runs:** mood frustrated vs neutral, status vs complaint, an occasional dropped Sunday request. Two runs of the same config differ by about 1.7 field-accuracy points.
-- **Escalation recall is 14/14 across our labelled sets.** That still only bounds the true miss rate below about 20% (rule of three), so the legal and safety keyword nets stay as a backstop.
+- **Escalation misses happen.** Final run 1 caught 9/9 on all 60; run 2 missed D058, an angry customer writing in capitals, which flash-lite misses about 1 run in 4. So few positives only bound the true miss rate loosely, and the legal and safety keyword nets stay as a backstop.
 - **Booking depends on intent.** A slot is booked only for booking intents, so a model that mislabels the intent loses the booking. This is a deliberate fail-closed choice against injection.
 - **A slot request inside an injected message** goes to a human instead of being booked.
 - **Model-controlled labels.** An injection can still mislabel a thread's intent or mood; it can never trigger an action.
