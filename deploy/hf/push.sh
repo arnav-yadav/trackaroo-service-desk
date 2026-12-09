@@ -12,7 +12,14 @@ git rm -rq --ignore-unmatch . >/dev/null
 mkdir -p agent mock-tools
 cp -R "$root/schema" .
 cp "$root/agent/requirements.txt" agent/
-cp -R "$root/agent/app" "$root/agent/web" agent/
+cp -R "$root/agent/app" agent/
+# only what the pages load: Spaces refuse binary files in git, and the old kit images are unused
+web="$root/agent/web"
+mkdir -p agent/web/assets/vendor
+cp "$web/index.html" "$web/favicon.svg" agent/web/
+cp -R "$web/app" agent/web/
+cp "$web/assets/landing.css" "$web/assets/landing.js" "$web/assets/landing-data.js" "$web/assets/desk-theme.css" agent/web/assets/
+cp "$web/assets/vendor/"*.js agent/web/assets/vendor/
 mkdir -p agent/data && cp "$root/agent/data/seed.jsonl" agent/data/ 2>/dev/null || touch agent/data/.gitkeep
 cp "$root/mock-tools/app.py" "$root/mock-tools/requirements.txt" mock-tools/
 cp -R "$root/mock-tools/data" mock-tools/

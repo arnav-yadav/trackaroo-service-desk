@@ -56,7 +56,22 @@ def sample(tid):
 
 
 ids = sorted(p.stem for p in (DEV / "threads").glob("D*.json"))
-dots = [{"id": i, "lang": language(thread(i)), "intent": expected(i)["intent"]} for i in ids]
+def line(t, n=120):
+    """The customer's longest message, cut at a word boundary: the inbox wall shows it as it was written."""
+    said = max((m["text"] for m in t["messages"] if m["sender"] == "customer" and m.get("text")), key=len, default="")
+    said = re.sub(r"\s+", " ", said).strip()
+    return said if len(said) <= n else said[:n].rsplit(" ", 1)[0] + "…"
+
+
+def dot(i):
+    t, e = thread(i), expected(i)
+    return {"id": i, "lang": language(t), "intent": e["intent"], "line": line(t),
+            "esc": e["escalation"]["reason"] if e["escalation"]["escalate"] else None,
+            "inj": e["injection_detected"], "lead": e["sales_lead"]["is_lead"],
+            "tid": (ticket(i).get("booking") or {}).get("ticket_id")}
+
+
+dots = [dot(i) for i in ids]
 
 
 def label(tid):

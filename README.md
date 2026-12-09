@@ -2,7 +2,7 @@
 
 `POST /process` takes one customer thread (WhatsApp, SMS or email, in English, Hinglish or Hindi) and returns one service ticket. Along the way it identifies the customer and car, books the slot they asked for, flags escalations, sales leads and prompt injection, and files exactly one ticket with the dealer's tool server. The same service hosts an advisor cockpit at `/app` and a landing page at `/`.
 
-- **Live demo:** added at deploy (Hugging Face Space).
+- **Live demo:** https://arnav-yadav-trackaroo-desk.hf.space (landing page at `/`, cockpit at `/app`, the agent at `POST /process`). It runs on a Hugging Face Space that sleeps after an hour without visitors, so the first request after a quiet spell can take about a minute while it wakes up.
 - **The brief:** [BRIEF.md](BRIEF.md). The starter kit's README is now [docs/STARTER_KIT.md](docs/STARTER_KIT.md).
 - **Why it is built this way:** [DECISIONS.md](DECISIONS.md), one page. The full experiment log is [docs/EXPERIMENTS.md](docs/EXPERIMENTS.md), and the threat model is [docs/SECURITY.md](docs/SECURITY.md).
 

@@ -26,6 +26,10 @@
     copy: "M5.5 5.5h7.5v7.5H5.5z M3 10.5V3h7.5",
     hand: "M5 8V3.6a1 1 0 0 1 2 0V7.5 M7 7V2.8a1 1 0 0 1 2 0V7 M9 7V3.6a1 1 0 0 1 2 0V9 M5 8.2 4.1 7.3a1 1 0 0 0-1.5 1.3l2.6 3.6c.8 1.1 2 1.8 3.4 1.8h.4A3 3 0 0 0 12 11V6.2a1 1 0 0 0-1-1",
     done: "M3 8.4l3.1 3.1L13 4.6",
+    pause: "M5.5 3.5v9 M10.5 3.5v9",
+    mail: "M2.5 4h11v8.5h-11z M2.8 4.4 8 8.6l5.2-4.2",
+    sms: "M3 3h10v7.5H7.2L4.3 13v-2.5H3z M5.6 6.6h.1 M8 6.6h.1 M10.4 6.6h.1",
+    play: "M5 3.2v9.6L12.6 8z",
   };
   const svg = (name) => {
     const s = document.createElementNS("http://www.w3.org/2000/svg", "svg");
@@ -143,18 +147,18 @@
         el("span", { class: "act" }, svg("hand"), "Pass to senior advisor")),
       el("div", { class: "ready" }, el("b", { text: "Ready reply" }), el("p", { text: reply(x, s) }), el("small", { text: "Paste it into WhatsApp or SMS. Nothing is sent from here." })));
   }
-  function counts() {
+  function counts(order = ORDER) {
     const c = { call: 0, reply: 0, booked: 0, lead: 0 };
-    for (const id of ORDER) { const t = D.samples[id].ticket; c[sit(t)]++; if (t.sales_lead.is_lead) c.lead += sit(t) !== "lead"; }
+    for (const id of order) { const t = D.samples[id].ticket; c[sit(t)]++; if (t.sales_lead.is_lead) c.lead += sit(t) !== "lead"; }
     return c;
   }
-  function renderDesk(root, id, { interactive } = {}) {
-    const x = D.samples[id], c = counts();
-    const rows = el("ul", { class: "rows" }, ORDER.map((k, i) => row(D.samples[k], k === id, i * 2)));
+  function renderDesk(root, id, { interactive, order = ORDER } = {}) {
+    const x = D.samples[id], c = counts(order);
+    const rows = el("ul", { class: "rows" }, order.map((k, i) => row(D.samples[k], k === id, i * 2)));
     const list = el("div", { class: "desk__list" },
       el("div", { class: "chips" }, ["call", "reply", "booked", "lead"].map((s) => el("span", { class: `chip s-${s}${s === "lead" ? " chip--lead" : ""}`, text: `${c[s]} ${SIT[s]}` }))),
       el("div", { class: "search", text: "Search name or car" }),
-      el("div", { class: "showing", text: `Showing: Everyone still open (${ORDER.length})` }), rows);
+      el("div", { class: "showing", text: `Showing: Everyone still open (${order.length})` }), rows);
     const convo = el("div", { class: "desk__convo" },
       el("p", { class: "desk__greet" }, "Good morning. ", el("b", { text: `Start with the red ones: ${c.call} customer needs a call now.` })),
       el("div", { class: "convo swap" }, el("div", { class: "convo__h" }, "What they wrote", el("span", { text: String(x.messages.length) })),
@@ -162,52 +166,6 @@
     root.replaceChildren(deskBar(), el("div", { class: "desk__body" }, list, convo, focus(x)));
     if (interactive) rows.addEventListener("click", (e) => { const r = e.target.closest(".row"); if (r) pick(r.dataset.id); });
   }
-
-  /* hero: the desk, the pills popping in on load */
-  renderDesk($("#hero-desk"), "D021");
-
-  /* product: tabs and rows switch the customer; hotspots explain the screen */
-  const show = $("#show-desk");
-  let tip = null;
-  function pick(id) {
-    renderDesk(show, id, { interactive: true });
-    for (const b of $$(".tab")) b.setAttribute("aria-selected", String(b.dataset.sample === id));
-    closeTip(); placeSpots();
-  }
-  /* each hotspot sits on the left edge of what it explains, measured, so it follows the desk's columns */
-  const SPOT_AT = [".desk__list .row.on", ".desk__focus .why", ".desk__focus .acts", ".desk__focus .ready"];
-  function placeSpots() {
-    const box = show.parentElement.getBoundingClientRect();
-    $$(".spot").forEach((s, i) => {
-      const t = $(SPOT_AT[i], show); if (!t) return;
-      const r = t.getBoundingClientRect(), x = i === 0 ? r.right + 2 : r.left - 18;
-      s.style.left = `${x - box.left}px`; s.style.top = `${r.top - box.top + Math.min(r.height / 2, 28)}px`;
-    });
-  }
-  addEventListener("resize", placeSpots);
-  document.fonts && document.fonts.ready.then(placeSpots);
-  for (const b of $$(".tab")) b.addEventListener("click", () => pick(b.dataset.sample));
-  pick("D021");
-  const TIPS = [
-    ["The list", "Everyone still open, sorted by what to do next. Red pills are calls, and alert pills say why."],
-    ["The reason", "One plain line says why this customer is here, so the advisor never reads a code."],
-    ["The main step", "One big button for the next step. Hard cases go to a senior advisor with a note."],
-    ["The ready reply", "Written in the customer's own language from the ticket. The advisor copies it; nothing is sent from the desk."],
-  ];
-  function closeTip() { if (tip) { tip.remove(); tip = null; } for (const s of $$(".spot")) s.setAttribute("aria-expanded", "false"); }
-  for (const s of $$(".spot")) s.addEventListener("click", () => {
-    const open = s.getAttribute("aria-expanded") === "true";
-    closeTip(); if (open) return;
-    const [h, p] = TIPS[+s.dataset.spot];
-    tip = el("div", { class: "tip", role: "note" }, el("b", { text: h }), p);
-    const left = parseFloat(s.style.left), top = parseFloat(s.style.top), wide = s.parentElement.clientWidth;
-    tip.style.left = `${left > wide / 2 ? left - 330 : left + 24}px`;
-    tip.style.top = `${top - 20}px`;
-    s.parentElement.append(tip); s.setAttribute("aria-expanded", "true");
-  });
-  document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeTip(); });
-  document.addEventListener("click", (e) => { if (tip && !e.target.closest(".spot, .tip")) closeTip(); });
-
   /* ---------- dot type: the real font, sampled into tiny dots on a faint grid (decor, like an LED board) ---------- */
   const DPR = Math.min(2, devicePixelRatio || 1);
   const ledIO = "IntersectionObserver" in window && !reduce ? new IntersectionObserver((es) => { for (const e of es) if (e.isIntersecting) { ledIO.unobserve(e.target); e.target._play(); } }, { threshold: .4 }) : null;
@@ -244,46 +202,373 @@
   document.fonts && document.fonts.ready.then(() => { for (const n of ledNodes()) if (n._text) { n._draw(); if (n._shown || !ledIO) n._play(); } });
   for (const n of $$("[data-led]")) led(n, n.querySelector("[data-metric]").textContent.trim() + (n.dataset.suffix ? " " + n.dataset.suffix : ""));
 
-  /* ---------- reality: the 60 threads as an LED board ---------- */
-  const LANG = { hl: ["Hinglish", "#00805e"], en: ["English", "#2a56a6"], hi: ["Hindi", "#d68a34"] };
-  const WANT = { service_booking: ["Service", "#00805e"], complaint: ["Complaint", "#d1242f"], status_query: ["Car status", "#2a56a6"] };
-  const board = $("#board");
-  function showBoard(by) {
-    const map = by === "lang" ? LANG : WANT, key = (t) => by === "lang" ? t.lang : t.intent;
-    board.replaceChildren(...Object.keys(map).map((k) => {
-      const n = D.threads.filter((t) => key(t) === k).length, w = `${Math.round(n / D.threads.length * 100)}%`;
-      const r = el("div", { class: "board__row", style: `--dc:${map[k][1]}` }, el("span", { class: "led" }),
-        el("div", {}, el("b", { text: map[k][0] }), el("div", { class: "board__bar" }, el("i", { style: `--w:${w}` }))));
-      led(r.firstChild, String(n));
-      return r;
-    }));
-    for (const b of $$("[data-by]")) b.setAttribute("aria-pressed", String(b.dataset.by === by));
+  /* ---------- the ticket tag: the page's one object (a service key tag, holding the ticket) ---------- */
+  const CHAN = { whatsapp: "WhatsApp", sms: "SMS", email: "Email" };
+  function slotText(t) { return t.requested_slot ? `${date(t.requested_slot.date)}, ${WIN[t.requested_slot.window]}` : "Ask the customer"; }
+  function tagFill(node, x) {
+    const t = x.ticket, s = sit(t), car = x.customer.car;
+    const last = x.messages.filter((m) => m.sender === "customer").at(-1) || x.messages[0];
+    node.className = node.className.replace(/\bs-\w+/g, "").trim() + ` s-${s}`;
+    node.replaceChildren(
+      el("span", { class: "beam", "aria-hidden": "true" }),
+      el("span", { class: "tag__hole", "aria-hidden": "true" }),
+      el("div", { class: "tag__h" }, el("b", { class: "mono", text: t.booking.ticket_id }), el("span", { text: `${CHAN[last.channel] || "WhatsApp"} · ${x.id}` })),
+      el("div", { class: "tag__who swap" }, el("b", { text: x.customer.name }),
+        car ? el("span", { class: "plate" }, el("i", { text: "IND" }), el("b", { text: car.reg_number })) : null),
+      el("div", { class: "tag__pills swap" },
+        el("span", { class: `pill pop s-${s}` }, svg(s), SIT[s]),
+        t.escalation.escalate ? el("span", { class: "pill pill--crit pop", style: "--d:1" }, svg("alert"), PILL[t.escalation.reason]) : null,
+        t.injection_detected ? el("span", { class: "pill pill--crit pop", style: "--d:1" }, svg("shield"), "Trick text") : null),
+      el("dl", { class: "tag__kv" },
+        ...[["Wants", about(t)], ["Car", car ? car.model : "Not known yet"], ["Slot", slotText(t)], ["Next", why(t, s)]]
+          .flatMap(([k, v], i) => [el("dt", { text: k }), el("dd", { class: "swap", style: `animation-delay:${120 + i * 70}ms`, text: v })])));
   }
-  for (const b of $$("[data-by]")) b.addEventListener("click", () => showBoard(b.dataset.by));
-  showBoard("lang");
+
+  /* ---------- converge: dotted lines from every side run into one point (hero and close) ---------- */
+  const visible = (node, cb) => {
+    if (!("IntersectionObserver" in window)) return cb(true);
+    new IntersectionObserver((es) => { for (const e of es) cb(e.isIntersecting); }, { rootMargin: "60px" }).observe(node);
+  };
+  function converge(root, opts) {
+    const cv = $(".conv__cv", root), ctx = cv.getContext("2d");
+    const ink = opts.ink, lit = opts.lit;
+    let W = 0, H = 0, C = { x: 0, y: 0 }, spokes = [], pulses = [], ripples = [], grid = null, on = false, paused = false, raf = 0, last = 0;
+    const bez = (s, t) => { const u = 1 - t; return { x: u * u * s.a.x + 2 * u * t * s.c.x + t * t * C.x, y: u * u * s.a.y + 2 * u * t * s.c.y + t * t * C.y }; };
+    function layout() {
+      const r = root.getBoundingClientRect();
+      W = r.width; H = r.height;
+      cv.width = W * DPR; cv.height = H * DPR; cv.style.width = W + "px"; cv.style.height = H + "px";
+      C = opts.center(W, H, root);
+      const n = opts.count(W), seed = opts.seed || 7;
+      let rnd = seed; const rand = () => ((rnd = (rnd * 9301 + 49297) % 233280) / 233280);
+      spokes = [];
+      for (let i = 0; i < n; i++) {
+        const ang = opts.arc[0] + (opts.arc[1] - opts.arc[0]) * ((i + .5 + (rand() - .5) * .6) / n);
+        const R = Math.hypot(W, H) * (.9 + rand() * .5);
+        let a = { x: C.x + Math.cos(ang) * R, y: C.y + Math.sin(ang) * R };
+        /* the end each chip starts from sits inside the frame */
+        const m = 26, k = Math.min(1, ...[a.x < m ? (C.x - m) / (C.x - a.x) : 1, a.x > W - m ? (W - m - C.x) / (a.x - C.x) : 1, a.y < m ? (C.y - m) / (C.y - a.y) : 1, a.y > H - m ? (H - m - C.y) / (a.y - C.y) : 1].filter((v) => v > 0));
+        const inner = { x: C.x + (a.x - C.x) * k, y: C.y + (a.y - C.y) * k };
+        /* the line starts just past the frame edge, so positions along it stay even */
+        const di = Math.hypot(inner.x - C.x, inner.y - C.y) || 1, ext = (di + 40) / di;
+        a = { x: C.x + (inner.x - C.x) * ext, y: C.y + (inner.y - C.y) * ext };
+        const bend = (rand() - .5) * .35, mx = (a.x + C.x) / 2, my = (a.y + C.y) / 2;
+        spokes.push({ a, in: inner, c: { x: mx - (a.y - C.y) * bend, y: my + (a.x - C.x) * bend }, lit: rand() < opts.litShare, len: Math.hypot(a.x - C.x, a.y - C.y) });
+      }
+      if (opts.grid) {
+        const g = opts.grid, cols = Math.ceil(W / g.gap), rows = Math.ceil(H / g.gap), R = Math.min(W, H) * .62;
+        grid = { cols, rows, a: new Float32Array(cols * rows), base: new Float32Array(cols * rows), fade: new Float32Array(cols * rows) };
+        for (let i = 0; i < cols * rows; i++) {
+          const x = (i % cols + .5) * g.gap, y = (Math.floor(i / cols) + .5) * g.gap;
+          grid.fade[i] = Math.max(0, 1 - Math.hypot(x - C.x, y - C.y) / R);
+          grid.a[i] = grid.base[i] = .05 + rand() * .12;
+        }
+      }
+      draw(0);
+      if (opts.onLayout) opts.onLayout(spokes, C, W, H);
+    }
+    function draw(dt) {
+      ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+      ctx.clearRect(0, 0, W, H);
+      const hole = opts.hole || 0;
+      if (grid) {
+        /* a few cells light up and fade back, like an LED board idling */
+        const g = opts.grid, n = grid.a.length;
+        for (let k = 0; k < n * .0025 * (dt / 16); k++) { const i = Math.floor(Math.random() * n); grid.a[i] = .35 + Math.random() * .5; }
+        ctx.fillStyle = g.ink;
+        for (let i = 0; i < n; i++) {
+          if (!grid.fade[i]) continue;
+          if (grid.a[i] > grid.base[i]) grid.a[i] = Math.max(grid.base[i], grid.a[i] - dt * .0006);
+          ctx.globalAlpha = grid.a[i] * grid.fade[i];
+          ctx.fillRect((i % grid.cols + .5) * g.gap - .9, (Math.floor(i / grid.cols) + .5) * g.gap - .9, 1.8, 1.8);
+        }
+      }
+      for (const s of spokes) {
+        const step = 6 / s.len;
+        for (let t = 0; t < 1; t += step) {
+          const p = bez(s, t), d = Math.hypot(p.x - C.x, p.y - C.y);
+          if (d < hole) break;
+          if (p.x < -4 || p.y < -4 || p.x > W + 4 || p.y > H + 4) continue;
+          const fade = Math.min(1, d / 90) * (.45 + .55 * t);
+          ctx.globalAlpha = (s.lit ? .85 : .42) * fade;
+          ctx.fillStyle = s.lit ? lit : ink;
+          ctx.fillRect(p.x - .8, p.y - .8, 1.6, 1.6);
+        }
+      }
+      for (const q of pulses) {
+        q.t += dt * q.v;
+        for (let k = 0; k < 6; k++) {
+          const t = q.t - k * .012; if (t < 0 || t > 1) continue;
+          const p = bez(q.s, t); if (Math.hypot(p.x - C.x, p.y - C.y) < hole) continue;
+          ctx.globalAlpha = (1 - k / 6) * .9; ctx.fillStyle = lit;
+          ctx.beginPath(); ctx.arc(p.x, p.y, 2.1 - k * .25, 0, 7); ctx.fill();
+        }
+      }
+      pulses = pulses.filter((q) => q.t < 1.06);
+      for (const r of ripples) {
+        r.t += dt / 900;
+        ctx.globalAlpha = Math.max(0, .5 * (1 - r.t)); ctx.strokeStyle = lit; ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.arc(C.x, C.y, hole * .6 + r.t * 90, 0, 7); ctx.stroke();
+      }
+      ripples = ripples.filter((r) => r.t < 1);
+      ctx.globalAlpha = 1;
+    }
+    function frame(now) {
+      const dt = Math.min(48, now - (last || now)); last = now;
+      if (Math.random() < dt / opts.pulseEvery && spokes.length) {
+        const s = spokes[Math.floor(Math.random() * spokes.length)];
+        pulses.push({ s, t: 1 - Math.min(1, Math.hypot(s.in.x - C.x, s.in.y - C.y) / s.len), v: .00042 + Math.random() * .00028 });
+      }
+      draw(dt);
+      if (opts.onFrame) opts.onFrame(now, dt);
+      raf = on && !paused ? requestAnimationFrame(frame) : 0;
+    }
+    const run = () => { if (on && !paused && !raf && !reduce) { last = 0; raf = requestAnimationFrame(frame); } };
+    visible(root, (v) => { on = v; run(); });
+    document.addEventListener("visibilitychange", () => { on = !document.hidden && on; if (!document.hidden) run(); });
+    let rz; new ResizeObserver(() => { clearTimeout(rz); rz = setTimeout(layout, 60); }).observe(root);
+    layout();
+    return {
+      get spokes() { return spokes; }, get center() { return C; }, bez, relayout: layout,
+      ripple() { ripples.push({ t: 0 }); },
+      pause(p) { paused = p; if (!p) run(); },
+      get paused() { return paused; },
+    };
+  }
+
+  /* hero: real messages ride in along the lines; the tag turns into each one's ticket */
+  const heroTag = $("#hero-tag"), HERO = ["D021", "D003", "D014", "D018", "D047", "D004"];
+  let heroAt = 0;
+  tagFill(heroTag, D.samples[HERO[0]]);
+  const snip = (s, n = 54) => { s = s.replace(/\s+/g, " ").trim(); return s.length <= n ? s : s.slice(0, n).replace(/\s+\S*$/, "") + "…"; };
+  const chipsBox = $("#hero-conv .conv__chips");
+  let chip = null, nextChip = 500;
+  const hero = converge($("#hero-conv"), {
+    ink: "#4b5a54", lit: "#00a37a", litShare: .3, pulseEvery: 170, hole: 40, seed: 11, grid: { gap: 14, ink: "#33413b" },
+    count: (w) => (w < 520 ? 22 : 40), arc: [-Math.PI, Math.PI],
+    onLayout(spokes, C) {
+      /* where lines begin: the three channels the desk reads */
+      for (const b of $$(".src", chipsBox)) b.remove();
+      const far = spokes.filter((s) => Math.hypot(s.in.x - C.x, s.in.y - C.y) > 200);
+      const kinds = ["whatsapp", "sms", "email"], n = Math.min(9, far.length);
+      for (let i = 0; i < n; i++) {
+        const s = far[Math.floor(i * far.length / n)], k = kinds[i % 3];
+        const u = 1 - (Math.hypot(s.in.x - C.x, s.in.y - C.y) - 18) / s.len, w = 1 - u;
+        const q = { x: w * w * s.a.x + 2 * w * u * s.c.x + u * u * C.x, y: w * w * s.a.y + 2 * w * u * s.c.y + u * u * C.y };
+        chipsBox.append(el("span", { class: `src src--${k}`, style: `left:${q.x}px;top:${q.y}px;--i:${i}` }, svg(k === "email" ? "mail" : k === "sms" ? "sms" : "reply")));
+      }
+    },
+    center(w, h, root) {
+      const r = heroTag.getBoundingClientRect(), b = root.getBoundingClientRect();
+      return { x: r.left - b.left + r.width / 2, y: r.top - b.top + r.height / 2 };
+    },
+    onFrame(now, dt) {
+      nextChip -= dt;
+      if (!chip && nextChip <= 0) {
+        const id = HERO[(heroAt + 1) % HERO.length], x = D.samples[id];
+        const m = x.messages.filter((q) => q.sender === "customer").sort((a, b) => b.text.length - a.text.length)[0];
+        const far = (s) => Math.hypot(s.in.x - hero.center.x, s.in.y - hero.center.y);
+        const ok = hero.spokes.filter((s) => far(s) > 230 && s !== (chip && chip.s));
+        const s = ok[Math.floor(Math.random() * ok.length)] || hero.spokes[0];
+        const n = el("div", { class: "chip-msg" }, el("small", {}, el("i", { class: `ch ch--${m.channel}` }), m.type === "forwarded" ? "Forwarded" : CHAN[m.channel] || "WhatsApp"), el("span", { lang: isHindi(m.text) ? "hi" : null, text: snip(m.text) }));
+        chipsBox.append(n);
+        const t0 = Math.max(0, 1 - (far(s) - 70) / s.len);
+        chip = { n, s, t: t0, t0, id, w: n.offsetWidth, h: n.offsetHeight, age: 0 };
+      }
+      if (chip) {
+        chip.age += dt;
+        const k = Math.min(1, Math.max(0, (chip.age - 1000) / 2100)), e = k * k * (3 - 2 * k);
+        const t = chip.t0 + (1 - chip.t0) * e, p = hero.bez(chip.s, t);
+        const sc = 1 - .55 * e, fade = chip.age < 300 ? chip.age / 300 : 1 - Math.max(0, (e - .75) / .25);
+        const bw = chipsBox.clientWidth, bh = chipsBox.clientHeight;
+        const cx = Math.max(8, Math.min(bw - chip.w - 8, p.x - chip.w / 2)), cy = Math.max(8, Math.min(bh - chip.h - 8, p.y - chip.h / 2));
+        chip.n.style.transform = `translate(${cx}px, ${cy}px) scale(${sc})`;
+        chip.n.style.opacity = fade;
+        if (k >= 1) {
+          chip.n.remove(); heroAt = HERO.indexOf(chip.id); tagFill(heroTag, D.samples[chip.id]);
+          heroTag.classList.remove("hit"); void heroTag.offsetWidth; heroTag.classList.add("hit");
+          hero.ripple(); chip = null; nextChip = 1900;
+        }
+      }
+    },
+  });
+  const heroPause = el("button", { class: "conv__pause", type: "button", "aria-pressed": "false", "aria-label": "Pause the animation" }, svg("pause"));
+  $("#hero-conv").append(heroPause);
+  heroPause.addEventListener("click", () => { const p = !hero.paused; hero.pause(p); heroPause.setAttribute("aria-pressed", String(p)); heroPause.replaceChildren(svg(p ? "play" : "pause")); heroPause.setAttribute("aria-label", p ? "Play the animation" : "Pause the animation"); });
+
+  /* ---------- the inbox: the customers' own lines, in three slow columns ---------- */
+  const LANGN = { hl: "Hinglish", en: "English", hi: "हिंदी" };
+  const FLAG = { legal_threat: "Legal threat", safety_risk: "Safety risk", angry: "Angry" };
+  const wall = $("#wall");
+  const cols = [[], [], []];
+  D.threads.forEach((t, i) => cols[i % 3].push(t));
+  cols.forEach((list, c) => {
+    const card = (t) => el("div", { class: `wcard${t.esc ? " wcard--esc" : ""}${t.inj ? " wcard--inj" : ""}` },
+      el("small", {}, el("b", { text: LANGN[t.lang] }), t.esc ? el("em", { class: "wflag" }, svg("alert"), FLAG[t.esc]) : t.inj ? el("em", { class: "wflag" }, svg("shield"), "Trick text") : t.lead ? el("em", { class: "wflag wflag--lead" }, svg("lead"), "Might buy") : null),
+      el("p", { lang: t.lang === "hi" ? "hi" : null, text: t.line }));
+    const run = el("div", { class: "wall__run", style: `--dur:${70 + c * 14}s` }, list.map(card), list.map(card));
+    [...run.children].slice(list.length).forEach((n) => n.setAttribute("aria-hidden", "true"));
+    wall.append(el("div", { class: `wall__col${c === 1 ? " wall__col--down" : ""}` }, run));
+  });
+  const wallPause = $(".wall__pause");
+  wallPause.addEventListener("click", () => { const p = wall.classList.toggle("paused"); wallPause.setAttribute("aria-pressed", String(p)); wallPause.replaceChildren(svg(p ? "play" : "pause")); wallPause.setAttribute("aria-label", p ? "Play the messages" : "Pause the messages"); });
+  const T = D.threads, notEn = T.filter((t) => t.lang !== "en").length;
+  const TALLY = [[notEn, `of ${T.length} are not plain English`], [T.filter((t) => t.esc).length, "need a call, not a reply"], [T.filter((t) => t.inj).length, "hide an order in the text"], [T.filter((t) => t.lead).length, "might buy something"]];
+  $("#tally").replaceChildren(...TALLY.map(([n, s]) => { const li = el("li", {}, el("span", { class: "led" }), el("span", { text: s })); led(li.firstChild, String(n)); return li; }));
+
+  /* ---------- before and after: the register wipes into the desk ---------- */
+  const WIPE = ["D021", "D018", "D014", "D003", "D047"];
+  $("#wipe-after").append(el("div", { class: "desk desk--mini" },
+    el("div", { class: "desk__bar" }, deskBar().firstChild, el("span", { class: "sp" }), el("span", { class: "desk__try", text: `Open · ${WIPE.length}` })),
+    el("div", { class: "desk__list" }, el("ul", { class: "rows" }, WIPE.map((k, i) => row(D.samples[k], i === 0, i))))));
+  const nm = (k) => D.samples[k].customer.name;
+  const LINES = [
+    ["13 Jan — subah", "h"],
+    [`${nm("D021").split(" ")[0]} P. — Swift. things missing from car?? police / FIR??`, "", "CALL BACK!!"],
+    [`${first(nm("D018"))} — Sonet `, "", null, "Sat", " → Sun? Sat full?"],
+    ["Fwd msg: FREE 1st service, waive labour??", "q", "ask manager"],
+    [`${first(nm("D014"))} — Nexon 19 shaam (or the other car??)`],
+    [`${first(nm("D003"))} — Baleno sat subah KA05BU…`],
+    [`${first(nm("D004"))} — Seltos 19th shaam + warranty → sales?`],
+    [`${first(nm("D047"))} — wife wants a small automatic?`, "", "tell sales"],
+    ["Hector — grease on driver seat, angry", "", "!!"],
+    ["Ravi, Creta MH12… quote kab tak?? wife's number"],
+    ["Innova ready? driver aa raha — kitne baje?"],
+  ];
+  $("#wipe-before").append(el("div", { class: "paper" },
+    el("div", { class: "paper__h", text: "Service register" }),
+    ...LINES.map(([a, cls, shout, cut, after]) => el("p", { class: `hand${cls ? " hand--" + cls : ""}` }, a, cut ? el("s", { text: cut }) : null, after || null, shout ? el("b", { text: " " + shout }) : null)),
+    el("div", { class: "sticky", text: "WhatsApp: 23 unread. 4 missed calls!" })));
+  const wipe = $("#wipe"), range = $("#wipe-range");
+  const setX = (v) => { wipe.style.setProperty("--x", `${v}%`); range.value = String(Math.round(v)); };
+  setX(56);
+  range.addEventListener("input", () => setX(+range.value));
+  wipe.addEventListener("pointermove", (e) => { if (e.pointerType !== "mouse") return; const r = wipe.getBoundingClientRect(); setX(Math.max(0, Math.min(100, (e.clientX - r.left) / r.width * 100))); });
+  if (!reduce) visible(wipe, (v) => {
+    if (!v || wipe._swept) return; wipe._swept = true;
+    const keys = [[0, 92], [900, 22], [1700, 56]], t0 = performance.now();
+    const tick = (now) => {
+      const t = now - t0; let i = 0; while (i < keys.length - 2 && t > keys[i + 1][0]) i++;
+      const [a, va] = keys[i], [b, vb] = keys[i + 1], k = Math.min(1, (t - a) / (b - a)), e = k * k * (3 - 2 * k);
+      setX(va + (vb - va) * e); if (t < keys.at(-1)[0]) requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  });
+
+  /* ---------- the desk, one customer at a time: a stack of cards, the top one is the next step ---------- */
+  const deck = $("#deck"), queue = $("#queue"), qs = $$(".q", queue);
+  const DIDS = qs.map((b) => b.dataset.sample);
+  const said = (x) => {
+    const m = x.messages.filter((m) => m.sender === "customer" && m.type !== "forwarded").map((m) => m.text || "").sort((p, q) => q.length - p.length)[0] || "";
+    return m.length > 130 ? `${m.slice(0, m.lastIndexOf(" ", 126))}…` : m;
+  };
+  function dcard(id) {
+    const x = D.samples[id], t = x.ticket, s = sit(t), car = x.customer.car, last = x.messages.at(-1);
+    const ch = last.channel === "sms" ? "SMS" : last.channel === "email" ? "Email" : "WhatsApp", q = said(x);
+    return el("article", { class: `dcard s-${s}`, "data-id": id },
+      el("div", { class: "dcard__top" }, el("span", { class: "dcard__sit" }, svg(s), SIT[s]), el("span", { text: `${t.booking.ticket_id} · ${ch}` })),
+      el("p", { class: "dcard__why", text: why(t, s) }),
+      el("div", { class: "dcard__who" }, el("b", { text: x.customer.name }),
+        car ? el("span", { class: "plate" }, el("i", { text: "IND" }), el("b", { text: car.reg_number })) : null,
+        el("span", { text: car ? car.model : "Car not known" })),
+      s === "reply"
+        ? el("div", { class: "dcard__say dcard__say--reply" }, el("small", { text: "Ready reply, to paste" }), el("p", { text: reply(x, s) }))
+        : el("div", { class: "dcard__say" }, el("small", { text: "They wrote" }), el("p", { lang: isHindi(q) ? "hi" : null, text: `“${q}”` })),
+      el("div", { class: "dcard__acts" },
+        el("span", { class: "dcard__go" }, svg("done"), MAIN[s]),
+        el("span", { class: "dcard__alt" }, svg("copy"), "Copy reply"),
+        el("span", { class: "dcard__alt" }, svg("hand"), "Pass on")));
+  }
+  deck.append(...DIDS.map(dcard));
+  const cards = $$(".dcard", deck);
+  let deskNow = -1;
+  function pick(id) {
+    const k = DIDS.indexOf(id);
+    if (k < 0 || k === deskNow) return;
+    deskNow = k;
+    cards.forEach((c, i) => {
+      c.dataset.pos = i < k ? "past" : String(Math.min(i - k, 3));
+      c.style.zIndex = String(10 - Math.abs(i - k));
+      c.toggleAttribute("inert", i !== k);
+    });
+    qs.forEach((b, i) => { b.setAttribute("aria-selected", String(i === k)); b.classList.toggle("done", i < k); });
+  }
+  qs.forEach((b) => b.addEventListener("click", () => pick(b.dataset.sample)));
+  pick(DIDS[0]);
+
+  /* ---------- wires: dotted SVG lines between two boxes, recomputed on resize ---------- */
+  function wire(svgEl, from, to, { side = "x", cls = "" } = {}) {
+    const p = document.createElementNS("http://www.w3.org/2000/svg", "path");
+    p.setAttribute("class", `wire ${cls}`.trim());
+    p._ends = [from, to, side];
+    svgEl.append(p);
+    return p;
+  }
+  function drawWires(svgEl) {
+    const b = svgEl.parentElement.getBoundingClientRect();
+    svgEl.setAttribute("viewBox", `0 0 ${b.width} ${b.height}`);
+    for (const p of svgEl.querySelectorAll("path")) {
+      const [f, t] = p._ends, r1 = f.getBoundingClientRect(), r2 = t.getBoundingClientRect();
+      const x1 = r1.right - b.left, y1 = r1.top + r1.height / 2 - b.top, x2 = r2.left - b.left, y2 = r2.top + r2.height / 2 - b.top, mx = (x1 + x2) / 2;
+      p.setAttribute("d", `M${x1},${y1} C${mx},${y1} ${mx},${y2} ${x2},${y2}`);
+    }
+  }
 
   /* ---------- languages: three threads, one ticket shape ---------- */
-  function ticketFields(t) {
-    return [
-      ["intent", INTENT[t.intent]],
-      ["car", t.vehicle ? `${t.vehicle.model} · ${t.vehicle.reg_number}` : "not known"],
-      ["asked for", t.requested_slot ? `${date(t.requested_slot.date)}, ${t.requested_slot.window}` : "no slot"],
-      ["booking", t.booking.status === "booked" ? `booked · ${t.booking.slot_id}` : t.booking.status.replace("_", " ")],
-      ["escalate", t.escalation.escalate ? t.escalation.reason.replace("_", " ") : "no"],
-      ["sales lead", t.sales_lead.is_lead ? LEADS[t.sales_lead.interest] : "no"],
-    ];
+  const langTag = $("#lang-tag"), lw = $("#lang-wires");
+  const lmsgs = $$(".lmsg");
+  for (const b of lmsgs) {
+    const x = D.samples[b.dataset.langSample];
+    const m = x.messages.find((q) => q.sender === "customer");
+    $(".lmsg__t", b).textContent = m.text;
+    b._w = wire(lw, b, langTag);
   }
+  let langNow = null;
+  const LIDS = lmsgs.map((b) => b.dataset.langSample);
   function showLang(id) {
-    const x = D.samples[id];
-    $("#lang-msg").replaceChildren(...x.messages.map((m) => bubble(m, x.ticket)));
-    $("#lang-tid").textContent = x.ticket.booking.ticket_id;
-    $("#lang-fields").replaceChildren(...ticketFields(x.ticket).map(([k, v], i) =>
-      el("div", { class: "field" }, el("dt", { text: k }), el("dd", { class: "swap", style: `animation-delay:${i * 60}ms` }, v))));
-    for (const b of $$("[data-lang-sample]")) b.setAttribute("aria-pressed", String(b.dataset.langSample === id));
+    if (id === langNow) return;
+    langNow = id;
+    tagFill(langTag, D.samples[id]);
+    for (const b of lmsgs) { const on = b.dataset.langSample === id; b.setAttribute("aria-pressed", String(on)); b._w.classList.toggle("on", on); }
+    drawWires(lw);
   }
-  for (const b of $$("[data-lang-sample]")) b.addEventListener("click", () => showLang(b.dataset.langSample));
+  for (const b of lmsgs) b.addEventListener("click", () => showLang(b.dataset.langSample));
   showLang("D003");
 
+  /* ---------- bad days: the fallback lanes, played once in view, replayable ---------- */
+  const lanes = $("#lanes"), lwr = $("#lane-wires"), N = (k) => $(`[data-n="${k}"]`, lanes);
+  const LW = { ia: wire(lwr, N("in"), N("a")), ib: wire(lwr, N("in"), N("b")), ic: wire(lwr, N("in"), N("c")),
+    at: wire(lwr, N("a"), N("tool")), bt: wire(lwr, N("b"), N("tool")), ct: wire(lwr, N("c"), N("tool")), to: wire(lwr, N("tool"), N("out")) };
+  const ST0 = { a: "reading", b: "standing by", c: "marked for a person", tool: "same key on every retry" };
+  const status = (k, s, cls) => { const n = N(k); $(".node__st", n).textContent = s; n.classList.remove("bad", "ok", "live"); if (cls) n.classList.add(cls); };
+  const PLAY = [
+    () => { for (const w of Object.values(LW)) w.classList.remove("on", "dead"); for (const k in ST0) status(k, ST0[k]); N("out").classList.remove("live"); LW.ia.classList.add("on"); status("a", "reading", "live"); },
+    () => { status("a", "429 · out of quota", "bad"); LW.ia.classList.replace("on", "dead"); },
+    () => { LW.ib.classList.add("on"); status("b", "reading", "live"); },
+    () => { status("b", "read in one call", "ok"); LW.bt.classList.add("on"); status("tool", "503 · trying again, same key", "bad"); },
+    () => { status("tool", "ticket created, once", "ok"); LW.to.classList.add("on"); N("out").classList.add("live"); },
+  ];
+  let playT = [];
+  function play() { playT.forEach(clearTimeout); playT = PLAY.map((f, i) => setTimeout(f, i * 1100)); }
+  const replay = el("button", { class: "lanes__replay", type: "button" }, svg("play"), "Play it again");
+  replay.addEventListener("click", play);
+  lanes.append(replay);
+  const redraw = () => { drawWires(lw); drawWires(lwr); };
+  addEventListener("resize", redraw); document.fonts && document.fonts.ready.then(redraw); redraw();
+  if (reduce) { PLAY.forEach((f) => f()); }
+  else visible(lanes, (v) => { if (v && !lanes._played) { lanes._played = true; play(); } });
+
+  /* ---------- close: every line ends in one point; the 60 tickets go by ---------- */
+  const closeConv = converge($("#close-conv"), {
+    ink: "#6f8f84", lit: "#56c9a2", litShare: .3, pulseEvery: 140, hole: 0, seed: 5, grid: { gap: 16, ink: "#56c9a2" },
+    count: (w) => (w < 520 ? 22 : 40), arc: [-Math.PI * .98, -Math.PI * .02],
+    center: (w, h) => ({ x: w / 2, y: h }),
+  });
+  setTimeout(() => closeConv.pause(true), 14000);
+  $("#close-conv").addEventListener("pointerenter", () => { closeConv.pause(false); clearTimeout(closeConv._t); closeConv._t = setTimeout(() => closeConv.pause(true), 8000); });
+  const TAGI = { service_booking: "Service", reschedule: "Change of booking", cancel: "Cancellation", pickup_drop: "Car pickup", complaint: "Complaint", insurance_renewal: "Insurance", payment_query: "Bill question", status_query: "Car status", other: "Other" };
+  const tagsRun = $("#tags-run"), mini = (t) => el("span", { class: `mtag${t.esc ? " mtag--esc" : ""}` }, el("i", { "aria-hidden": "true" }), el("b", { text: t.tid }), TAGI[t.intent]);
+  tagsRun.append(...D.threads.map(mini), ...D.threads.map(mini));
   /* ---------- the story: D014, step by step ---------- */
   const st = D.samples.D014, stT = st.ticket;
   const thread = $("#story-thread");
@@ -325,7 +610,55 @@
   }
   $("#fm-count").textContent = `${D.heldout_right} of ${D.heldout_cells} credited`;
 
-  /* ---------- motion: nav edge, grid reveal, the pinned story ---------- */
+  /* ---------- headings: each word comes into focus once, as its section arrives ---------- */
+  if (!reduce && "IntersectionObserver" in window) {
+    const split = (h) => {
+      const walk = (n) => {
+        for (const c of [...n.childNodes]) {
+          if (c.nodeType !== 3) { walk(c); continue; }
+          const f = document.createDocumentFragment();
+          for (const p of c.textContent.split(/(\s+)/)) if (p) f.append(/^\s+$/.test(p) ? p : el("span", { class: "w" }, p));
+          c.replaceWith(f);
+        }
+      };
+      walk(h); $$(".w", h).forEach((w, i) => w.style.setProperty("--wi", i)); h.classList.add("split");
+    };
+    const hs = $$("main h1, main h2");
+    hs.forEach(split);
+    const io = new IntersectionObserver((es) => { for (const e of es) if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); } }, { threshold: .15 });
+    hs.forEach((h) => io.observe(h));
+  }
+
+  /* ---------- a soft light follows the pointer across cards ---------- */
+  for (const c of $$(".card, .lmsg, .node, .note, .wcard")) {
+    c.classList.add("glow");
+    c.addEventListener("pointermove", (e) => { const r = c.getBoundingClientRect(); c.style.setProperty("--gx", `${e.clientX - r.left}px`); c.style.setProperty("--gy", `${e.clientY - r.top}px`); });
+  }
+  /* the main buttons lean toward the pointer */
+  if (!reduce && matchMedia("(pointer: fine)").matches) for (const b of $$(".hero .btn, .close .btn")) {
+    b.addEventListener("pointermove", (e) => { const r = b.getBoundingClientRect(); b.style.translate = `${(e.clientX - r.left - r.width / 2) * .18}px ${(e.clientY - r.top - r.height / 2) * .3}px`; });
+    b.addEventListener("pointerleave", () => { b.style.translate = ""; });
+  }
+
+  /* ---------- the band: drifts on its own, faster while the page scrolls ---------- */
+  const bandRows = $$(".band__row").map((r, i) => {
+    const s = r.firstElementChild; for (let k = 0; k < 3; k++) r.append(s.cloneNode(true));
+    return { r, x: 0, dir: i ? 1 : -1 };
+  });
+  let lastY = scrollY, bandOn = false, vel = 0;
+  visible($(".band"), (v) => { bandOn = v; if (v && !reduce) requestAnimationFrame(bandTick); });
+  function bandTick() {
+    vel = vel * .9 + Math.abs(scrollY - lastY) * .1; lastY = scrollY;
+    for (const b of bandRows) {
+      const w = b.r.firstElementChild.offsetWidth || 1;
+      b.x += b.dir * (.35 + vel * .6);
+      if (b.x < -w) b.x += w; if (b.x > 0) b.x -= w;
+      b.r.style.transform = `translate3d(${b.x}px,0,0)`;
+    }
+    if (bandOn) requestAnimationFrame(bandTick);
+  }
+
+  /* ---------- motion: nav tone, field-map reveal, the pinned story ---------- */
   const nav = $("#nav");
   const nights = $$("section.night");
   const navTone = () => {
@@ -338,16 +671,53 @@
   else new IntersectionObserver((es, o) => { for (const e of es) if (e.isIntersecting) { fm.classList.add("is-in"); o.disconnect(); } }, { threshold: .25 }).observe(fm);
 
   const gsap = window.gsap, ST = window.ScrollTrigger;
-  if (!gsap || !ST || reduce) { storyAt(4); return; }
+  /* below desktop, the thread in the middle of the screen is the one shown */
+  const langIO = () => {
+    if (!("IntersectionObserver" in window)) return null;
+    const o = new IntersectionObserver((es) => { for (const e of es) if (e.isIntersecting) showLang(e.target.dataset.langSample); }, { rootMargin: "-45% 0px -45% 0px" });
+    lmsgs.forEach((b) => o.observe(b)); return o;
+  };
+  if (!gsap || !ST || reduce) { storyAt(4); if (!reduce) langIO(); return; }
   gsap.registerPlugin(ST);
+  /* smooth scrolling, driven by GSAP's clock so the pinned sections stay in step */
+  if (window.Lenis) {
+    const lenis = new window.Lenis({ lerp: .11, smoothWheel: true, anchors: { offset: -72 } });
+    lenis.on("scroll", ST.update);
+    gsap.ticker.add((t) => lenis.raf(t * 1000));
+    gsap.ticker.lagSmoothing(0);
+  }
   const mm = gsap.matchMedia();
-  mm.add("(min-width: 1024px)", () => {
-    storyAt(0);
-    const t = ST.create({
-      trigger: "#story-grid", start: "center 54%", end: "+=1400", pin: true, scrub: true,
-      onUpdate: (self) => storyAt(Math.min(4, Math.floor(self.progress * 5))),
+  /* pins are made in page order, so each one's start counts the space the earlier one adds.
+     The whole section holds under the nav (never half cut), and each step costs a short scroll. */
+  const STEP = 190;
+  const holdSection = (sel, steps, at) => {
+    const sec = $(sel);
+    return ST.create({
+      trigger: sec, start: () => (sec.offsetHeight > innerHeight - 68 ? "bottom bottom" : "top top+=68"),
+      end: () => `+=${STEP * (steps - 1) + 120}`, pin: true, scrub: true, anticipatePin: 1,
+      onUpdate: (self) => at(Math.min(steps - 1, Math.floor(self.progress * steps * .999))),
     });
-    return () => { t.kill(); storyAt(4); };
+  };
+  const holdStory = () => {
+    const grid = $("#story-grid"), head = $("#story .sec__head"), mid = () => Math.round((innerHeight + 68) / 2);  /* centred under the nav */
+    const fade = gsap.fromTo(head, { opacity: 1, y: 0 }, { opacity: 0, y: -28, ease: "none", immediateRender: false,
+      scrollTrigger: { trigger: grid, start: "top 62%", end: () => `center ${mid()}px`, scrub: true } });
+    const pin = ST.create({
+      trigger: grid, start: () => (grid.offsetHeight > innerHeight - 112 ? "bottom bottom-=16" : `center ${mid()}px`),
+      end: () => `+=${STEP * 4 + 120}`, pin: true, scrub: true, anticipatePin: 1,
+      onUpdate: (self) => storyAt(Math.min(4, Math.floor(self.progress * 5 * .999))),
+    });
+    return { kill() { fade.scrollTrigger.kill(); fade.kill(); gsap.set(head, { clearProps: "opacity,transform" }); pin.kill(); } };
+  };
+  mm.add("(min-width: 1024px)", () => {
+    const pins = [
+      holdSection("#product", DIDS.length, (i) => pick(DIDS[i])),
+      holdSection("#languages", LIDS.length, (i) => showLang(LIDS[i])),
+      (storyAt(0), holdStory()),
+    ];
+    return () => { pins.forEach((t) => t.kill()); storyAt(4); };
   });
-  mm.add("(max-width: 1023px)", () => { storyAt(4); });
+  mm.add("(max-width: 1023px)", () => { storyAt(4); const o = langIO(); return () => o && o.disconnect(); });
+  /* pinning adds height above the later sections: re-measure their lines */
+  ST.addEventListener("refresh", redraw);
 })();
