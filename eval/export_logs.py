@@ -20,7 +20,16 @@ SECRETS = [re.compile(p) for p in (
     r"AIza[0-9A-Za-z_-]{30,}", r"gsk_[0-9A-Za-z]{20,}", r"hf_[0-9A-Za-z]{20,}",
     r"gh[pousr]_[0-9A-Za-z]{20,}", r"sk-[0-9A-Za-z_-]{20,}",
     r"(?i)arhaan\w*", r"[\w.+-]+@(?!example\.|anthropic\.com|users\.noreply)[\w-]+\.[\w.]+")]
-HARNESS = re.compile(r"<system-reminder>.*?</system-reminder>|<(command-[a-z]+|local-command-[a-z]+)>.*?</\1>", re.S)
+HARNESS = re.compile(r"<system-reminder>.*?</system-reminder>|"
+                     r"<(command-[a-z]+|local-command-[a-z]+|ide_[a-z_]+|browser_instruction)>.*?</\1>", re.S)
+
+
+# Optional local redactions (gitignored, never committed): one regex per line; "session: <id>" skips a
+# whole session and its subagents. Any exported block matching a regex is replaced by a marker.
+_LOCAL = ROOT / ".export-redact"
+_LINES = [l.strip() for l in _LOCAL.read_text().splitlines()] if _LOCAL.exists() else []
+SKIP = {l.split(":", 1)[1].strip() for l in _LINES if l.startswith("session:")}
+OMIT = re.compile("|".join(l for l in _LINES if l and not l.startswith(("#", "session:"))) or r"(?!x)x", re.I)
 
 
 def clean(text: str) -> str:
@@ -42,6 +51,14 @@ def result_text(c) -> str:
 
 def render(path: Path, title: str) -> str:
     out = [f"# {title}\n"]
+    real_append = out.append
+
+    def add(block: str):   # a block that matches a local redaction becomes one marker
+        if OMIT.search(block):
+            if not out[-1].startswith("\n_[redacted"):
+                real_append("\n_[redacted at the author's request]_\n")
+        else:
+            real_append(block)
     for line in path.open():
         d = json.loads(line)
         kind, msg = d.get("type"), d.get("message") or {}
@@ -55,20 +72,20 @@ def render(path: Path, title: str) -> str:
             if kind == "user" and t == "text":
                 body = HARNESS.sub("", part["text"]).strip()
                 if d.get("isCompactSummary"):
-                    out.append(f"\n> _Context was compacted here; the summary is omitted._\n")
+                    add(f"\n> _Context was compacted here; the summary is omitted._\n")
                 elif body:
-                    out.append(f"\n## User\n\n{clean(body)}\n")
+                    add(f"\n## User\n\n{clean(body)}\n")
             elif kind == "user" and t == "image":
                 out.append("\n_[screenshot omitted]_\n")
             elif kind == "assistant" and t == "text" and part["text"].strip():
-                out.append(f"\n## Claude\n\n{clean(part['text'].strip())}\n")
+                add(f"\n## Claude\n\n{clean(part['text'].strip())}\n")
             elif t == "tool_use":
                 args = json.dumps(part.get("input"), ensure_ascii=False)
-                out.append(f"\n- `{part.get('name')}` {clean(cut(args, 300))}")
+                add(f"\n- `{part.get('name')}` {clean(cut(args, 300))}")
             elif t == "tool_result":
                 res = cut(HARNESS.sub("", result_text(part.get("content"))), 240).replace("\n", " ")
                 if res:
-                    out.append(f"\n  - ↳ {clean(res)}")
+                    add(f"\n  - ↳ {clean(res)}")
     return "\n".join(out) + "\n"
 
 
@@ -77,6 +94,8 @@ def main():
     (OUT / "subagents").mkdir(exist_ok=True)
     for main_log in sorted(SRC.glob("*.jsonl")):
         sid = main_log.stem
+        if sid in SKIP:
+            continue
         (OUT / f"session-{sid[:8]}.md").write_text(render(main_log, f"Main session {sid[:8]}"))
         for sub in sorted((SRC / sid / "subagents").glob("*.jsonl")):
             meta = sub.with_suffix(".meta.json")
