@@ -407,3 +407,7 @@ section { position: relative; }
 .nav.is-dark .nav__links a { color: var(--night-muted); }
 .nav.is-dark .nav__links a:hover { color: var(--night-ink); }
 .nav.is-dark .btn--main { background: var(--mint); color: var(--mint-ink); }
+/* the hero's thread arrives message by message, then the advisor's card */
+#hero-desk .bub { animation: swap .5s var(--ease) both; animation-delay: calc(700ms + var(--k, 0) * 260ms); }
+#hero-desk .desk__focus { animation-delay: 1.5s; }
+#hero-desk .pop { animation-delay: calc(500ms + var(--d, 0) * 70ms); }

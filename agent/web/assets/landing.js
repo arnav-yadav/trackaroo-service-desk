@@ -158,7 +158,7 @@
     const convo = el("div", { class: "desk__convo" },
       el("p", { class: "desk__greet" }, "Good morning. ", el("b", { text: `Start with the red ones: ${c.call} customer needs a call now.` })),
       el("div", { class: "convo swap" }, el("div", { class: "convo__h" }, "What they wrote", el("span", { text: String(x.messages.length) })),
-        x.messages.map((m) => bubble(m, x.ticket))));
+        x.messages.map((m, k) => { const b = bubble(m, x.ticket); b.style.setProperty("--k", k); return b; })));
     root.replaceChildren(deskBar(), el("div", { class: "desk__body" }, list, convo, focus(x)));
     if (interactive) rows.addEventListener("click", (e) => { const r = e.target.closest(".row"); if (r) pick(r.dataset.id); });
   }
