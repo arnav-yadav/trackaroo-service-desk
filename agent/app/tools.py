@@ -31,7 +31,11 @@ class ToolCall:
 
 
 class ToolsError(Exception):
-    pass
+    def __init__(self, msg: str, outcome: str = "unknown"):
+        super().__init__(msg)
+        # create_ticket only: 'not_committed' when every failure was reported before the commit
+        # (or the server refused the request outright); 'unknown' when a request may have landed.
+        self.outcome = outcome
 
 
 _HEADER_SAFE = re.compile(r"[A-Za-z0-9_.:-]{1,100}", re.ASCII)
@@ -71,7 +75,11 @@ class ToolsClient:
                 if r.status_code not in RETRYABLE:
                     call.ms = int((time.monotonic() - t0) * 1000)
                     return r
-                call.errors.append(f"HTTP {r.status_code}")
+                try:  # the mock says which side of the commit a 503 happened on
+                    reason = (r.json() or {}).get("reason")
+                except Exception:
+                    reason = None
+                call.errors.append(f"HTTP {r.status_code}" + (f" {reason}" if reason else ""))
             except (httpx.TimeoutException, httpx.TransportError) as e:
                 call.errors.append(type(e).__name__)
             sleep = min(backoff, 3.0) * random.uniform(0.5, 1.0)
@@ -99,15 +107,25 @@ class ToolsClient:
 
         409/404 store nothing server-side, so the no-slot retry safely reuses the SAME key."""
         key = idempotency_key(body["thread_id"])
-        r = await self._request("create_ticket", "POST", "/create_ticket", deadline,
-                                json=body, headers={"Idempotency-Key": key})
-        if r.status_code == 200:
-            return r.json(), None
-        if r.status_code in (404, 409) and body.get("slot_id"):
-            rejection = (r.json() or {}).get("error", f"http_{r.status_code}")
-            r2 = await self._request("create_ticket", "POST", "/create_ticket", deadline,
-                                     json={**body, "slot_id": None}, headers={"Idempotency-Key": key})
-            if r2.status_code == 200:
-                return r2.json(), rejection
-            r = r2
-        raise ToolsError(f"create_ticket failed: HTTP {r.status_code} {r.text[:200]}")
+        first = len(self.calls)
+        try:
+            r = await self._request("create_ticket", "POST", "/create_ticket", deadline,
+                                    json=body, headers={"Idempotency-Key": key})
+            if r.status_code == 200:
+                return r.json(), None
+            if r.status_code in (404, 409) and body.get("slot_id"):
+                rejection = (r.json() or {}).get("error", f"http_{r.status_code}")
+                r2 = await self._request("create_ticket", "POST", "/create_ticket", deadline,
+                                         json={**body, "slot_id": None}, headers={"Idempotency-Key": key})
+                if r2.status_code == 200:
+                    return r2.json(), rejection
+                r = r2
+        except ToolsError as e:
+            raise ToolsError(str(e), self._outcome(first)) from e
+        # a final non-retryable refusal stores nothing, unless an earlier attempt may have committed
+        raise ToolsError(f"create_ticket failed: HTTP {r.status_code} {r.text[:200]}", self._outcome(first))
+
+    def _outcome(self, first: int) -> str:
+        """'not_committed' only if every failed attempt was reported as failing before the commit."""
+        errs = [e for c in self.calls[first:] for e in c.errors]
+        return "not_committed" if all(e.endswith("failed_before_commit") for e in errs) else "unknown"

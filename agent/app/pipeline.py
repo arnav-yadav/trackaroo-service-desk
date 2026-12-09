@@ -129,7 +129,12 @@ async def _process(thread: dict, tools: ToolsClient, reader: Reader, t0: float) 
         resp, rejection = await tools.create_ticket(body, t0 + TICKET_DEADLINE)
         trace["ticket"] = {"response": resp, "slot_rejected": rejection}
     except Exception as e:
+        outcome = getattr(e, "outcome", "unknown")
         trace["steps"].append({"step": "create_ticket_failed", "error": str(e)[:300]})
+        trace["ticket"] = {"outcome": outcome}
+        # The DMS never confirmed this ticket: an advisor must check (booking is never "booked" without resp)
+        nh, nh_reason = True, f"ticket not confirmed by DMS (outcome: {outcome})"
+        trace["needs_human_reason"] = nh_reason
 
     ticket = Ticket(
         thread_id=tid,

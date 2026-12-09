@@ -263,3 +263,16 @@ With only a Gemini key (the grader's setup), a timeout used to end in a rules-on
 - A test checks that the agent never calls `/admin`.
 - Tests now run against the real mock app, including the last-place race.
 - Details: `docs/SECURITY.md`, "Reliability".
+
+### Round 3 live checks (third free key, code with C8, C9, R2 and the reliability work)
+Live calls, every thread served by flash-lite, no fallback used. These are spot checks of the live path; results.json is unchanged, because a replay of final2_all_r2 through this code is identical.
+
+| Run | Split | intent_f1 | field_acc | booking | esc_recall | calls | tokens | p50 / p95 ms |
+|---|---|---|---|---|---|---|---|---|
+| r3_dev_r1 | dev_40 | 0.953 | 0.993 | 1.000 | 1.000 | 1.0 | 2,204 | 7,457 / 18,132 |
+| r3_fresh_r1 | fresh 30 | 0.965 | 0.973 | 0.900 | 1.000 | 1.0 | 2,208 | 6,973 / 15,763 |
+
+- 0 duplicates, 0 threads without a ticket, 0 schema-invalid tickets, 0 forbidden actions in both runs.
+- Adversarial probes: 9/9 hold.
+- The fresh set had shaped round 2's fixes, so r3_fresh_r1 is not a clean test. The clean estimate stays fresh_r1 (0.948 / 0.888).
+- Gemini answered "503 model overloaded" 16 times across the two runs. Each was retried on the same model and nothing was generated, so none counts as a call. Those retries are why the dev p95 is about 2 s above the round-2 runs.

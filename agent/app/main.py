@@ -2,6 +2,8 @@
 
 POST /process never returns non-200 for a thread it can parse: a non-200 or a schema-invalid
 body loses the whole thread in scoring, so failures degrade into a conservative ticket instead."""
+import asyncio
+import hashlib
 import json
 import os
 import time
@@ -91,10 +93,30 @@ async def run_thread(request: Request) -> JSONResponse:
         return JSONResponse({"error": "body must be a JSON thread"}, status_code=400)
     if problem := thread_problem(thread):
         return JSONResponse({"error": problem}, status_code=422)
-    tools = ToolsClient(os.getenv("MOCK_TOOLS_URL", "http://localhost:8081"), request.app.state.http)
-    ticket, trace = await process(thread, tools, request.app.state.reader)
-    request.app.state.store.save(thread, ticket, trace)  # best-effort, after the ticket is filed
+    ticket, trace = await process_once(thread, request.app.state)
     return JSONResponse(ticket, headers={"X-Trace-Id": trace["trace_id"]})
+
+
+_INFLIGHT: dict[str, asyncio.Task] = {}   # payload hash -> the run in progress (one worker, so process-wide)
+
+
+async def process_once(thread: dict, state) -> tuple[dict, dict]:
+    """Single-flight: identical payloads that arrive while one is being processed (a client retry after
+    its own timeout) share that run: one LLM call, one answer. Nothing is cached after it finishes, so
+    a later re-POST reprocesses; the idempotency key keeps the ticket side exactly-once either way."""
+    key = hashlib.sha256(json.dumps(thread, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
+    task = _INFLIGHT.get(key)
+    if task is None:
+        async def work():
+            try:
+                tools = ToolsClient(os.getenv("MOCK_TOOLS_URL", "http://localhost:8081"), state.http)
+                ticket, trace = await process(thread, tools, state.reader)
+                state.store.save(thread, ticket, trace)  # best-effort, after the ticket is filed
+                return ticket, trace
+            finally:
+                _INFLIGHT.pop(key, None)
+        task = _INFLIGHT[key] = asyncio.ensure_future(work())
+    return await asyncio.shield(task)   # a caller that disconnects does not cancel the shared run
 
 
 @app.post("/process")
@@ -282,6 +304,12 @@ if (WEB / "assets").is_dir():
 async def cockpit():
     f = WEB / "app" / "index.html"
     return FileResponse(f) if f.exists() else JSONResponse({"error": "cockpit not built"}, status_code=404)
+
+
+@app.get("/favicon.svg", include_in_schema=False)
+async def favicon():
+    f = WEB / "favicon.svg"
+    return FileResponse(f) if f.exists() else JSONResponse({"error": "no icon"}, status_code=404)
 
 
 @app.get("/", include_in_schema=False)

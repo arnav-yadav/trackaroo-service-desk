@@ -53,6 +53,8 @@ class Target:
 def targets_from_env() -> list[Target]:
     """Primary, then same-provider fallback model, then optional second provider."""
     p, m, k = os.getenv("LLM_PROVIDER", ""), os.getenv("LLM_MODEL", ""), os.getenv("LLM_API_KEY", "")
+    if not k and p != "ollama":   # no key: run rules-only instead of failing every request
+        p = ""
     out = [Target(p, m, k)] if p and m else []
     if p and os.getenv("LLM_FALLBACK_MODEL"):
         out.append(Target(p, os.getenv("LLM_FALLBACK_MODEL"), k))

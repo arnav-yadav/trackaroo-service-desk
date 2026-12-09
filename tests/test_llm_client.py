@@ -188,3 +188,14 @@ async def test_a_400_not_about_the_schema_still_raises():
         with pytest.raises(C.LLMError):
             await LLMReader(h, Breaker(rpm=6000), SCHEMA_T)(THREAD, time.monotonic() + 60)
     assert "json_object" not in bodies and not C._NO_SCHEMA
+
+
+def test_no_key_means_no_target(monkeypatch):
+    for v in ("LLM_FALLBACK_MODEL", "LLM_FALLBACK2_PROVIDER", "LLM_FALLBACK2_MODEL", "LLM_FALLBACK2_API_KEY"):
+        monkeypatch.delenv(v, raising=False)
+    monkeypatch.setenv("LLM_PROVIDER", "gemini")
+    monkeypatch.setenv("LLM_MODEL", "gemini-3.5-flash-lite")
+    monkeypatch.setenv("LLM_API_KEY", "")
+    assert C.targets_from_env() == []                       # the agent runs rules-only
+    monkeypatch.setenv("LLM_PROVIDER", "ollama")
+    assert [t.provider for t in C.targets_from_env()] == ["ollama"]   # a local model needs no key

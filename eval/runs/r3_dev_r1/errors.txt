@@ -1,0 +1,6 @@
+D002: vehicle.model Maruti Baleno!=None; vehicle.reg_number KA04ZU9220!=None; needs_human (abstain ok=True)
+D016: urgency low!=high
+D023: mood neutral!=frustrated
+D039: needs_human (abstain ok=True)
+D055: intent service_booking!=pickup_drop
+D057: intent reschedule!=service_booking; issue_category none!=periodic_service
