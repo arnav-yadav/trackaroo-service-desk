@@ -8,6 +8,7 @@ COPY schema ./schema
 COPY agent/app ./agent/app
 COPY agent/web ./agent/web
 COPY agent/data ./agent/data
+COPY results.json ./results.json
 WORKDIR /srv/agent
 ENV PORT=8000
 EXPOSE 8000

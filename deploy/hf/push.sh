@@ -16,7 +16,7 @@ cp -R "$root/agent/app" "$root/agent/web" agent/
 mkdir -p agent/data && cp "$root/agent/data/seed.jsonl" agent/data/ 2>/dev/null || touch agent/data/.gitkeep
 cp "$root/mock-tools/app.py" "$root/mock-tools/requirements.txt" mock-tools/
 cp -R "$root/mock-tools/data" mock-tools/
-cp "$root/deploy/hf/Dockerfile" "$root/deploy/hf/start.sh" "$root/deploy/hf/README.md" .
+cp "$root/deploy/hf/Dockerfile" "$root/deploy/hf/start.sh" "$root/deploy/hf/README.md" "$root/results.json" .
 find . -name __pycache__ -prune -exec rm -rf {} + ; find . -name .taste-skill -prune -exec rm -rf {} +
 find . -name '*.db' -delete
 git add -A

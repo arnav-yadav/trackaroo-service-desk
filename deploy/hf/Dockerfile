@@ -13,6 +13,7 @@ COPY mock-tools/data mock-tools/data
 COPY agent/app ./agent/app
 COPY agent/web ./agent/web
 COPY agent/data ./agent/data
+COPY results.json ./results.json
 COPY start.sh /srv/start.sh
 ENV MOCK_TOOLS_URL=http://127.0.0.1:8081 DESK_DB=/tmp/desk.db PORT=7860 \
     LLM_PROVIDER=gemini LLM_MODEL=gemini-3.5-flash-lite \
