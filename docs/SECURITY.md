@@ -35,5 +35,7 @@
 - **A reg named in the text decides identity first** (grilling Q3, matches the labels). A customer who types someone else's plate gets that record attached. A real desk would confirm by phone; out of scope here.
 - **S2b trade-off.** A joking injection in the same message as a genuine request sends the booking to a human. No labelled thread does this. It costs at most the `booking` field on such a thread.
 - **Trace API.** `/api/traces` is unauthenticated and contains phone numbers and names (synthetic data). Before the public deploy (M8) it needs per-session scoping or redaction; this is a decision for then.
+- **Cockpit state is public on the demo.** `/api/done` and `/api/handover` have no login, so any visitor can mark a demo ticket done or handed over. They change only the cockpit's own SQLite rows, never the tools API. Their bodies are capped at 4 KB and notes at 500 characters. A message a visitor runs through "Add a test message" is visible to every visitor.
+- **`/process` on the live URL spends our free quota.** Only `/api/try` has the demo rate limit; `/process` is left unlimited so graders can call it. A global daily cap for the live deploy is an open decision.
 - **Dealer text grounds a date.** A dealer naming a day (for example "we're open Monday") can ground a slot the model invents for that day. The dealer is not attacker-controlled, so we accept this to keep accepted dealer offers working.
 - **Rendering.** Evidence quotes are customer text. The cockpit must render them as text (`textContent`), never as HTML.

@@ -109,6 +109,10 @@ async def test_queue_metrics_and_handover_api(client):
     assert [x["done"] is not None for x in (await client.get("/api/queue")).json()] == [False, False, True]
     assert (await client.post("/api/done/tr1", json={"on": False})).json()["done"] is None
     assert (await client.post("/api/done/zzz")).status_code == 404
+    # cockpit state calls are small: a long note is cut, an oversized body is refused, junk is ignored
+    assert len((await client.post("/api/handover/tr3", json={"note": "x" * 2000})).json()["handover"]["note"]) == main.MAX_NOTE
+    assert (await client.post("/api/done/tr3", content=b"x" * 5000)).status_code == 413
+    assert (await client.post("/api/done/tr3", content=b"[1, 2]")).json()["done"]
 
 
 async def test_try_endpoint_is_rate_limited(client, monkeypatch):

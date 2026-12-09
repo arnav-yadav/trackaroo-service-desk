@@ -213,15 +213,29 @@ async def metrics(request: Request, window: int = Query(100, ge=1, le=MAX_TRACES
     }
 
 
+MAX_SMALL_BODY, MAX_NOTE = 4096, 500   # the cockpit's own state calls: {"on": bool, "note": short text}
+
+
+async def small_json(request: Request) -> dict | None:
+    """A cockpit state call's JSON body as a dict ({} when empty or not an object); None when oversized."""
+    raw = await request.body()
+    if len(raw) > MAX_SMALL_BODY:
+        return None
+    try:
+        body = json.loads(raw) if raw else {}
+    except ValueError:
+        return {}
+    return body if isinstance(body, dict) else {}
+
+
 @app.post("/api/handover/{trace_id}")
 async def handover(request: Request, trace_id: str):
     """One-click handover to a human advisor: cockpit state only (never calls the tools API)."""
-    try:
-        body = await request.json() if await request.body() else {}
-    except ValueError:
-        body = {}
-    on = bool(body.get("on", True)) if isinstance(body, dict) else True
-    note = str(body.get("note") or "") if isinstance(body, dict) else ""
+    body = await small_json(request)
+    if body is None:
+        return JSONResponse({"error": f"body over {MAX_SMALL_BODY} bytes"}, status_code=413)
+    on = bool(body.get("on", True))
+    note = str(body.get("note") or "")[:MAX_NOTE]
     out = request.app.state.store.set_handover(trace_id, on, note)
     return out if out else JSONResponse({"error": "not found"}, status_code=404)
 
@@ -229,11 +243,10 @@ async def handover(request: Request, trace_id: str):
 @app.post("/api/done/{trace_id}")
 async def done(request: Request, trace_id: str):
     """The advisor's main button ("I called them", "I replied"...): cockpit state only."""
-    try:
-        body = await request.json() if await request.body() else {}
-    except ValueError:
-        body = {}
-    on = bool(body.get("on", True)) if isinstance(body, dict) else True
+    body = await small_json(request)
+    if body is None:
+        return JSONResponse({"error": f"body over {MAX_SMALL_BODY} bytes"}, status_code=413)
+    on = bool(body.get("on", True))
     out = request.app.state.store.set_done(trace_id, on)
     return out if out else JSONResponse({"error": "not found"}, status_code=404)
 
