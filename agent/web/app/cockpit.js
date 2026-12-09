@@ -178,7 +178,10 @@
       if (S.offline) put(g, t("offline"));
       else put(g, el("span", { class: "hi", text: greet + " " }), line);
     }
-    put($("#tiles"), SIT.map(s => el("button", {
+    const open = S.items.filter(r => inTile(r, "open")).length;  // "everyone open" sits with the other filters, so nothing jumps
+    put($("#tiles"), el("button", { type: "button", id: "tile-open", class: "tile s-open" + (open ? "" : " zero"), "aria-pressed": String(S.filter === "open"),
+      onclick: () => setFilter("open") }, el("span", { class: "ico" }), el("span", { class: "n", text: open }), el("span", { class: "w", text: t("allOpen") })),
+    SIT.map(s => el("button", {
       type: "button", id: "tile-" + s, class: `tile s-${s}` + (c[s] ? "" : " zero") + (s === "lead" ? " tile--cross" : ""), "aria-pressed": String(S.filter === s),
       title: s === "lead" ? t("tileAlso") : null,
       onclick: () => setFilter(S.filter === s ? "open" : s),
@@ -225,8 +228,7 @@
   function renderList() {
     const rows = visible(), list = $("#list");
     put($("#showing"),
-      el("span", { text: `${t("showing")}: ${S.filter === "open" ? t("allOpen") : t("sit_" + S.filter)} (${rows.length})` }),
-      S.filter !== "open" ? el("button", { type: "button", onclick: () => setFilter("open") }, t("showAllOpen")) : null);
+      el("span", { text: `${t("showing")}: ${S.filter === "open" ? t("allOpen") : t("sit_" + S.filter)} (${rows.length})` }));
     if (!rows.length && !S.pending.length) {
       const allDone = S.filter === "open" && !S.q;
       put(list, el("li", { class: "empty" },
@@ -566,7 +568,8 @@
     if (!e) { tipEl.hidden = true; return; }
     put(tipEl, lines.map((l, i) => el("div", { style: i ? "color:var(--muted)" : "font-weight:700", text: l })));
     tipEl.hidden = false;
-    tipEl.style.left = Math.min(e.clientX + 12, innerWidth - 290) + "px"; tipEl.style.top = e.clientY + 16 + "px";
+    const z = parseFloat(getComputedStyle(document.documentElement).zoom) || 1;   // the page is drawn at 90% on desktop
+    tipEl.style.left = Math.min(e.clientX + 12, innerWidth - 290) / z + "px"; tipEl.style.top = (e.clientY + 16) / z + "px";
   }
   function setView(v) {
     S.view = v;
@@ -633,26 +636,50 @@
     if (tid) toast(t("filed", who, sec(Date.now() - p.t0)), t("open"), () => { const it = S.items.find(i => i.trace_id === tid); if (it) setFilter(sitOf(it) === "done" ? "done" : "open"); select(tid, true); });
   }
 
-  /* ---------- welcome (first visit) and help ---------- */
+  /* ---------- first-visit tour: each step dims the page and lights up the real part it explains ---------- */
+  const TOUR = [["#tiles"], ["#list"], [".focus .banner", "#main"], [".focus .reply"], [".views", "#try"]];
   function openWelcome() {
-    const dlg = $("#welcome"); let step = 0;
-    const legend = () => el("div", { class: "legend5" }, SIT.map(s => el("div", { class: `s-${s}` }, el("span", { class: "ico" }, svg(ICON[s], 20, 1.9)), t("sit_" + s))));
-    const body = [
-      () => [legend(), el("p", { text: t("w1b") })],
-      () => [el("button", { class: "btn btn--main s-call demo-btn", type: "button", tabindex: "-1", "aria-hidden": "true" }, svg(ICON.done, 20, 2.2), t("main_call")), el("p", { text: t("w2b") })],
-      () => [el("div", { class: "reply", style: "margin-bottom:12px" }, el("blockquote", { text: REP[LANG].call({ g: REP[LANG].g("Ramesh") }) })), el("p", { text: t("w3b") })],
-    ];
-    const done = () => { try { localStorage.setItem("desk-welcomed", "1"); } catch (e) {} dlg.close(); };
-    const draw = () => put(dlg,
-      el("div", { class: "step-n", text: `${step + 1} / 3` }),
-      el("h2", { id: "w-title", text: t(`w${step + 1}t`) }),
-      body[step](),
-      el("div", { class: "row-btns" },
-        el("div", { class: "dots" }, [0, 1, 2].map(i => el("i", { class: i === step ? "on" : "" }))),
-        step < 2 ? el("button", { class: "btn btn--quiet", type: "button", onclick: done }, t("wSkip")) : null,
-        el("button", { class: "btn btn--accent", type: "button", onclick: () => { if (step < 2) { step++; draw(); dlg.querySelector(".btn--accent")?.focus(); } else done(); } }, step < 2 ? t("wNext") : t("wStart"))));
-    dlg.addEventListener("close", () => { try { localStorage.setItem("desk-welcomed", "1"); } catch (e) {} }, { once: true });
-    draw(); dlg.showModal(); dlg.querySelector(".btn--accent")?.focus();
+    const dlg = $("#welcome"), spot = $("#spot"), n = TOUR.length; let step = 0;
+    const finish = () => { try { localStorage.setItem("desk-welcomed", "1"); } catch (e) {} dlg.close(); };
+    const place = () => {
+      if (!dlg.open) return;
+      const z = parseFloat(getComputedStyle(document.documentElement).zoom) || 1;   // desktop is drawn at 90%
+      const els = TOUR[step].map(q => $(q)).filter(e => e && e.getClientRects().length);
+      dlg.classList.toggle("free", !els.length);   // the part is not on screen (a phone, no customer open): centred card
+      if (!els.length) { spot.hidden = true; dlg.style.left = dlg.style.top = ""; return; }
+      const rs = els.map(e => e.getBoundingClientRect()), pad = 8;
+      const r = { l: Math.max(4, Math.min(...rs.map(x => x.left)) - pad), t: Math.max(4, Math.min(...rs.map(x => x.top)) - pad),
+        r: Math.min(innerWidth - 4, Math.max(...rs.map(x => x.right)) + pad), b: Math.min(innerHeight - 4, Math.max(...rs.map(x => x.bottom)) + pad) };
+      spot.hidden = false;
+      Object.assign(spot.style, { left: r.l / z + "px", top: r.t / z + "px", width: (r.r - r.l) / z + "px", height: (r.b - r.t) / z + "px" });
+      const W = dlg.offsetWidth * z, H = dlg.offsetHeight * z, gap = 18, m = 12;
+      let x = r.r + gap, y = r.t;                                   // beside the part, else on its other side, else below it
+      if (x + W > innerWidth - m) x = r.l - gap - W;
+      if (x < m) { x = Math.min(Math.max(m, r.l), innerWidth - W - m); y = r.b + gap > innerHeight - H - m ? r.t - gap - H : r.b + gap; }
+      y = Math.min(Math.max(m, y), innerHeight - H - m);
+      dlg.style.left = x / z + "px"; dlg.style.top = y / z + "px";
+    };
+    const draw = () => {
+      put(dlg,
+        step === 0 ? el("div", { class: "langs tour-langs", role: "group", "aria-label": t("language") },
+          [["en", "English", "en"], ["hi", "हिंदी", "hi"], ["hl", "Hinglish", "hi-Latn"]].map(([l, w, lg]) =>
+            el("button", { type: "button", lang: lg, "aria-pressed": String(LANG === l), onclick: () => { setLang(l); draw(); } }, w))) : null,
+        el("div", { class: "step-n", text: `${step + 1} / ${n}` }),
+        el("h2", { id: "w-title", text: t(`w${step + 1}t`) }),
+        el("p", { text: t(`w${step + 1}b`) }),
+        el("div", { class: "row-btns" },
+          el("div", { class: "dots" }, TOUR.map((_, i) => el("i", { class: i === step ? "on" : "" }))),
+          step < n - 1 ? el("button", { class: "btn btn--quiet", type: "button", onclick: finish }, t("wSkip")) : null,
+          el("button", { class: "btn btn--accent", type: "button", onclick: () => { if (step < n - 1) { step++; draw(); } else finish(); } },
+            step < n - 1 ? t("wNext") : t("wStart"))));
+      place(); dlg.querySelector(".btn--accent")?.focus();
+    };
+    addEventListener("resize", place);
+    dlg.addEventListener("close", () => {
+      try { localStorage.setItem("desk-welcomed", "1"); } catch (e) {}
+      spot.hidden = true; removeEventListener("resize", place);
+    }, { once: true });
+    dlg.classList.add("tour"); dlg.showModal(); draw();
   }
   function openHelp() {
     const dlg = $("#help");

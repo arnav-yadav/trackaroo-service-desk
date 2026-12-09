@@ -152,6 +152,7 @@ svg { flex: none; }
 .s-booked { --c: var(--booked); --cs: var(--booked-soft); --ci: var(--booked-ink); }
 .s-lead   { --c: var(--lead);   --cs: var(--lead-soft);   --ci: var(--lead-ink); }
 .s-done   { --c: var(--done);   --cs: var(--done-soft);   --ci: var(--done-ink); }
+.s-open   { --c: var(--ink);    --cs: var(--panel-2);     --ci: var(--panel); }
 .ico { display: inline-grid; place-items: center; width: 38px; height: 38px; border-radius: 12px; background: var(--cs); color: var(--c); }
 .ico--sm { width: 30px; height: 30px; border-radius: 10px; }
 .ico--lg { width: 52px; height: 52px; border-radius: 16px; }
@@ -536,3 +537,28 @@ html[data-grade="dark"] { --reply: #facc15; --reply-soft: rgba(250, 204, 21, .14
 .listpane .tile.s-reply[aria-pressed="true"] .ico { background: var(--reply-ink); }
 html[data-grade="dark"] .listpane .tile.s-reply:not([aria-pressed="true"]) .w, html[data-grade="dark"] .listpane .tile.s-reply:not([aria-pressed="true"]) .n { color: var(--reply-text); }
 .btn--main.s-reply { color: #2b2100; }
+
+/* desktop is drawn at 90%: denser, closer to a working tool (the user's call). Phones keep 100%. */
+@media (min-width: 901px) {
+  html { zoom: .9; }
+  .shell { height: calc(100vh / .9); }
+}
+
+/* first-visit tour: the page dims around the part being explained; the card sits beside it */
+.spot { position: fixed; z-index: 90; border-radius: 14px; pointer-events: none; box-shadow: 0 0 0 2px rgba(255, 255, 255, .95), 0 0 0 9999px rgba(14, 16, 23, .55); transition: left .35s cubic-bezier(.2,.7,.2,1), top .35s cubic-bezier(.2,.7,.2,1), width .35s cubic-bezier(.2,.7,.2,1), height .35s cubic-bezier(.2,.7,.2,1); }
+.welcome.tour { position: fixed; margin: 0; width: min(380px, 92vw); padding: 20px 22px; transition: left .35s cubic-bezier(.2,.7,.2,1), top .35s cubic-bezier(.2,.7,.2,1); }
+.welcome.tour::backdrop { background: transparent; backdrop-filter: none; }
+.welcome.tour.free { margin: auto; inset: 0; }
+.welcome.tour.free::backdrop { background: rgba(14, 16, 23, .55); }
+.welcome.tour h2 { font-size: 19px; }
+.welcome.tour p { margin: 0; font-size: 15.5px; line-height: 1.5; }
+@media (prefers-reduced-motion: reduce) { .spot, .welcome.tour { transition: none; } }
+
+/* phones: one column (a later desktop rule had overridden it), pills scroll sideways instead of squashing */
+@media (max-width: 900px) {
+  .work { grid-template-columns: minmax(0, 1fr); }
+  .work[data-view="list"] .right { display: none; }
+  .listpane .tile { flex: none; white-space: nowrap; }
+}
+.welcome.tour .tour-langs { display: flex; margin-bottom: 14px; }
+.welcome.tour .tour-langs button { flex: 1; }

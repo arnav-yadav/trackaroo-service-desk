@@ -87,7 +87,7 @@ def injection_quote(texts):
 
 
 def caps_rage_quote(texts: list[str], min_letters: int = 25, ratio: float = 0.8) -> str | None:
-    """ALL-CAPS shouting (policy: angry = abuse, rage, ALL-CAPS). Experimental net, off by default."""
+    """ALL-CAPS shouting (policy: angry = abuse, rage, ALL-CAPS). On by default (ANGER_CAPS_NET=0 turns it off)."""
     for t in texts:
         letters = re.findall(r"[A-Za-z]", t)
         if len(letters) >= min_letters and sum(c.isupper() for c in letters) / len(letters) >= ratio:

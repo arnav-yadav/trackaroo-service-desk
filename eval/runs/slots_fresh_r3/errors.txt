@@ -1,0 +1,8 @@
+F006: booking ('not_needed', None)!=('awaiting_customer', None)
+F007: needs_human (abstain ok=True)
+F010: needs_human (abstain ok=True)
+F012: intent status_query!=pickup_drop; urgency low!=high; requested_slot None!={'date': '2027-01-14', 'window': 'evening'}; booking ('not_needed', None)!=('booked', 'S0114E')
+F013: intent service_booking!=pickup_drop
+F018: requested_slot None!={'date': '2027-01-16', 'window': 'morning'}; booking ('not_needed', None)!=('awaiting_customer', None)
+F019: intent payment_query!=complaint
+F029: vehicle.model Hyundai Creta!=None

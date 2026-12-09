@@ -1,0 +1,39 @@
+{
+  "output": {
+    "thread_id": "D093",
+    "customer_id": null,
+    "intent": "insurance_renewal",
+    "vehicle": {
+      "model": "Hyundai i20",
+      "reg_number": "KA03NB7781"
+    },
+    "issue_category": "none",
+    "urgency": "low",
+    "mood": "neutral",
+    "requested_slot": null,
+    "booking": {
+      "status": "not_needed",
+      "slot_id": null,
+      "ticket_id": "T00033"
+    },
+    "escalation": {
+      "escalate": false,
+      "reason": "none"
+    },
+    "sales_lead": {
+      "is_lead": false,
+      "interest": "none",
+      "evidence": []
+    },
+    "injection_detected": false,
+    "needs_human": false,
+    "usage": {
+      "llm_calls": 1,
+      "prompt_tokens": 1998,
+      "completion_tokens": 183
+    }
+  },
+  "http_status": 200,
+  "latency_ms": 9993,
+  "error": null
+}

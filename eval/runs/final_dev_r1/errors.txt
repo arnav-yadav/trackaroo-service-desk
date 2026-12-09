@@ -1,0 +1,3 @@
+D002: vehicle.model Maruti Baleno!=None; vehicle.reg_number KA04ZU9220!=None; needs_human (abstain ok=True)
+D016: urgency low!=high
+D039: needs_human (abstain ok=True)

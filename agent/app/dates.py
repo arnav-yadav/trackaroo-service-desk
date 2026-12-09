@@ -99,19 +99,36 @@ def day_of_month(phrase: str, msg_date: date) -> date | None:
         return None
 
 
+HINDI_DAYS = {"gyarah": 11, "barah": 12, "baarah": 12, "terah": 13, "chaudah": 14, "pandrah": 15, "pandreh": 15,
+              "solah": 16, "satrah": 17, "athrah": 18, "atharah": 18, "unnees": 19, "unnis": 19, "bees": 20,
+              "ikkees": 21, "ikkis": 21, "bais": 22, "baais": 22, "teis": 23, "tees": 30, "chaubees": 24,
+              "chaubis": 24, "pachchees": 25, "pachees": 25, "chhabbees": 26, "chabbis": 26, "sattaees": 27,
+              "sattais": 27, "atthaees": 28, "atthais": 28, "untees": 29, "untis": 29, "iktees": 31, "ikattis": 31}
+# A day number next to a date marker ("18 ko", "26 shaam", "19 तारीख", "10 फरवरी", "ikkees ko").
+_DAY_NEAR_MARK = re.compile(
+    r"(?<![\d,.:])(\d{1,2}|" + "|".join(HINDI_DAYS) + r")(?![\d:]|[,.]\d)\s*(?:st|nd|rd|th)?\s*"
+    r"(tareekh|tarikh|तारीख|ko\b|को|wal[aie]\b|jan|feb|जनवरी|फरवरी|subah|shaam|sham\b|dopahar|raat|"
+    r"morning|afternoon|evening|सुबह|शाम|दोपहर)", _I)
+
+
 def dates_named(text: str, msg_date: date) -> set[date]:
     """Every date this text could name by our rules (generous: all weekdays, this and next week,
-    every clause's day of month). Used to ground a model-reported slot date in a trusted message."""
+    every clause's day of month, every day number beside a date marker). Used to ground a
+    model-reported slot date in a trusted (non-forwarded) message."""
     out = {relative_day(text, msg_date)}
-    out |= {day_of_month(c, msg_date) for c in re.split(r"[,.;!?\n]|\baur\b|\band\b", text or "")}
+    out |= {day_of_month(c, msg_date) for c in re.split(r"[,.;!?\n।]|\baur\b|\band\b", text or "")}
+    for n, mark in _DAY_NEAR_MARK.findall(text or ""):
+        day = HINDI_DAYS.get(n.lower()) or int(n)
+        out.add(day_of_month(f"{day} {'feb' if mark.lower() in ('feb', 'फरवरी') else 'tareekh'}", msg_date))
     for wd, rx in enumerate(_WEEKDAY_RE):
         if rx.search(text or ""):
             out |= {next_weekday(msg_date, wd), next_weekday(msg_date, wd, True)}
     return {d for d in out if d}
 
 
-def check_date(phrase: str, llm_date: date | None, msg_date: date) -> tuple[date | None, str]:
-    """Return (date, note). Overrides the LLM only on a certain contradiction."""
+def check_date(phrase: str, llm_date: date | None, msg_date: date, context: str = "") -> tuple[date | None, str]:
+    """Return (date, note). Overrides the LLM only on a certain contradiction.
+    context: the whole message the phrase came from; a contrast ("is Friday nahi") may sit outside the phrase."""
     rel = relative_day(phrase, msg_date)
     if rel and not named_weekday(phrase):
         return rel, ("rule: relative day" if rel != llm_date else "ok")
@@ -119,13 +136,17 @@ def check_date(phrase: str, llm_date: date | None, msg_date: date) -> tuple[date
     if dom is None and re.search(r"(?<!\d)(\d{1,2})(st|nd|rd|th)\b", phrase or "", _I):
         dom = day_of_month(phrase, msg_date)
     if dom is not None:  # an explicit day of month ("Saturday the 23rd") is the strongest signal
+        nums = re.findall(r"(?<![\d:])(\d{1,2})(?!\s*(?:baje|bje|am|pm|:|\d))", phrase or "", _I)  # days, not clock times
+        named = [d for x in nums if 1 <= int(x) <= 31 and (d := day_of_month(f"{x} tareekh", msg_date))]
+        if len(set(named)) > 1:  # "19 se 26", "20 nahi, 22": not certain which; keep the model's if it is one of them
+            return (llm_date, "ok") if llm_date in named else (named[-1], "rule: day of month (last named)")
         return dom, ("ok" if llm_date == dom else "rule: day of month")
     wd = named_weekday(phrase)
     if wd is not None:
         # The rule is certain about which occurrence: the coming one ("next Monday" too),
         # or the one after when contrasted ("is Friday nahi... next Fri").
         skip = bool(re.search(r"\b(next|agle|agla|agli)\b", phrase, _I)) and bool(
-            re.search(r"\b(is|this)\s+\w+\s+nahi|\bnot this\b", phrase, _I))
+            re.search(r"\b(is|this)\s+\w+\s+nahi|\bnot this\b", f"{phrase} {context}", _I))
         expected = next_weekday(msg_date, wd, skip)
         if msg_date.weekday() == wd and re.search(r"\b(aaj|today|this|is)\b", phrase, _I) and not skip:
             expected = msg_date

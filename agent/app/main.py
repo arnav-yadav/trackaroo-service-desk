@@ -61,6 +61,17 @@ app = FastAPI(title="Service desk agent", lifespan=lifespan)
 app.add_middleware(GZipMiddleware, minimum_size=1024)  # the landing page and cockpit scripts; small API replies stay plain
 
 
+@app.middleware("http")
+async def revalidate_pages(request: Request, call_next):
+    """The page, cockpit and their scripts are re-checked on every load (cheap: ETag, 304), so a redeploy
+    shows at once instead of after the browser's own guess of how long to cache them."""
+    resp = await call_next(request)
+    p = request.url.path
+    if p == "/" or p.startswith(("/app", "/assets")):
+        resp.headers.setdefault("Cache-Control", "no-cache")
+    return resp
+
+
 @app.get("/health")
 async def health(request: Request):
     reader = request.app.state.reader

@@ -2,7 +2,7 @@
 
 Everything comes from committed files, so the page never shows an invented example:
   threads + labels  dev/labelled/          customers  mock-tools/data/customers.json
-  tickets           eval/runs/m9_final_r1/ (the run results.json reports)
+  tickets           eval/runs/final2_all_r2/ (the run results.json reports)
     python deploy/make_landing_data.py
 """
 import json
@@ -14,7 +14,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "eval"))
 from score import FIELDS, field_matches  # noqa: E402
 
-RUN = ROOT / "eval/runs/m9_final_r1/outputs"
+RUN = ROOT / "eval/runs/final2_all_r2/outputs"
 DEV = ROOT / "dev/labelled"
 SAMPLES = ["D021", "D018", "D047", "D003", "D004", "D001", "D014"]
 HINGLISH = re.compile(r"\b(hai|hain|kal|nahi|karna|karwa\w*|mera|meri|gaadi|chahiye|kya|aap|hoga|ko|bhi|wala|kar|ho|tha|thi|toh|bhai|ji|haan|subah|shaam)\b", re.I)

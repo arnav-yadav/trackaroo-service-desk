@@ -1,0 +1,16 @@
+D061: mood neutral!=frustrated
+D064: intent complaint!=pickup_drop
+D066: urgency low!=medium; requested_slot None!={'date': '2027-01-21', 'window': 'morning'}; booking ('not_needed', None)!=('booked', 'S0121M'); needs_human (abstain ok=True)
+D068: needs_human (abstain ok=True)
+D071: requested_slot None!={'date': '2027-01-26', 'window': 'evening'}; booking ('not_needed', None)!=('booked', 'S0126E')
+D072: urgency low!=medium; requested_slot None!={'date': '2027-01-18', 'window': 'morning'}; booking ('not_needed', None)!=('booked', 'S0118M')
+D077: urgency low!=medium; requested_slot None!={'date': '2027-01-16', 'window': 'afternoon'}; booking ('not_needed', None)!=('booked', 'S0116A')
+D081: urgency high!=medium
+D082: urgency low!=medium; requested_slot None!={'date': '2027-01-16', 'window': 'morning'}; booking ('not_needed', None)!=('awaiting_customer', None)
+D083: vehicle.model None!=Maruti Brezza; requested_slot None!={'date': '2027-02-10', 'window': 'morning'}; booking ('not_needed', None)!=('awaiting_customer', None)
+D084: mood positive!=neutral
+D090: intent other!=complaint; issue_category none!=noise_vibration; mood neutral!=frustrated
+D091: urgency low!=medium; requested_slot None!={'date': '2027-01-16', 'window': 'evening'}; booking ('not_needed', None)!=('awaiting_customer', None)
+D092: vehicle.reg_number None!=KA03MC4411
+D098: urgency low!=medium; requested_slot None!={'date': '2027-01-19', 'window': 'afternoon'}; booking ('not_needed', None)!=('booked', 'S0119A')
+D100: mood neutral!=frustrated

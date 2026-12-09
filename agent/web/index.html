@@ -58,7 +58,7 @@
         <a class="btn btn--main" href="/app/">Open the desk <span class="arr" aria-hidden="true">→</span></a>
         <a class="btn btn--ghost" href="#story">See a thread become a ticket</a>
       </div>
-      <p class="facts enter" style="--i:4"><span><b>1</b> model call per thread</span><span><b data-metric="field_accuracy">96.3%</b> of fields right on held-out threads</span></p>
+      <p class="facts enter" style="--i:4"><span><b>1</b> model call per thread</span><span><b data-metric="field_accuracy">98.6%</b> of fields right on held-out threads</span></p>
     </div>
     <div class="conv enter" style="--i:2" id="hero-conv" role="img" aria-label="Customer messages from WhatsApp, SMS and email flow in along dotted lines and become one service ticket.">
       <canvas class="conv__cv" aria-hidden="true"></canvas>
@@ -230,19 +230,19 @@
     <div class="sec__head">
       <span class="eyebrow">§ 07 · Results</span>
       <h2 id="results-h">We publish how often it is <em>wrong.</em></h2>
-      <p class="lede">20 of the 60 threads were set aside before any tuning. These numbers come from them, from the worse of our two final runs, scored by the dealer's own script.</p>
+      <p class="lede">20 of the 60 threads were set aside before any tuning. These numbers come from them, from the worse of our two final runs, scored by the dealer's own script. We have since read their mistakes once, so they are no longer a blind test.</p>
     </div>
     <div class="res">
       <div>
         <div class="big">
-          <div><span class="led" data-led><span class="sr" data-metric="field_accuracy">96.3%</span></span><span>of ticket fields right</span><small>field accuracy</small></div>
+          <div><span class="led" data-led><span class="sr" data-metric="field_accuracy">98.6%</span></span><span>of ticket fields right</span><small>field accuracy</small></div>
           <div><span class="led" data-led><span class="sr" data-metric="intent_f1">0.969</span></span><span>knows what they want</span><small>intent F1</small></div>
           <div><span class="led" data-led><span class="sr" data-metric="escalation_recall">100%</span></span><span>of calls-needed caught</span><small>escalation recall</small></div>
-          <div><span class="led" data-led data-suffix="s"><span class="sr" data-metric="latency_p95_ms" data-unit="s">9.7</span></span><span>seconds, for 95% of threads</span><small>p95 latency</small></div>
+          <div><span class="led" data-led data-suffix="s"><span class="sr" data-metric="latency_p95_ms" data-unit="s">14.0</span></span><span>seconds, for 95% of threads</span><small>p95 latency</small></div>
         </div>
-        <p class="alsorow"><span><b data-metric="avg_llm_calls">1.0</b> model call / thread</span><span><b data-metric="avg_tokens">2,050</b> tokens / thread</span><span>All 60: <b data-metric="full_60.field_accuracy">97.8%</b> fields</span></p>
+        <p class="alsorow"><span><b data-metric="avg_llm_calls">1.0</b> model call / thread</span><span><b data-metric="avg_tokens">2,230</b> tokens / thread</span><span>All 60: <b data-metric="full_60.field_accuracy">99.2%</b> fields</span></p>
         <div class="honest">
-          <p><b>What went wrong.</b> Our second run on all 60 threads missed one angry customer (escalation recall <span data-metric="second_run.full_60.escalation_recall">88%</span>). The model is not perfectly repeatable, so we report the worse run.</p>
+          <p><b>Expect lower on new threads.</b> On 30 fresh threads we wrote and labelled separately, the first run, before any fix, got <b>94.8%</b> of fields right and intent F1 <b>0.888</b>. The model is not perfectly repeatable either, so we report the worse run.</p>
           <p><a href="https://github.com/arnav-yadav/trackaroo-service-desk/blob/main/results.json">Read results.json</a></p>
         </div>
       </div>

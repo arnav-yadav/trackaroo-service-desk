@@ -7,19 +7,27 @@
 - **Why it is built this way:** [DECISIONS.md](DECISIONS.md), one page. The full experiment log is [docs/EXPERIMENTS.md](docs/EXPERIMENTS.md), and the threat model is [docs/SECURITY.md](docs/SECURITY.md).
 
 ## Results
-The headline numbers are in [results.json](results.json). They come from the **20 held-out threads**, which we set aside before any tuning and checked only at milestones. They are taken from the **worse of two final runs** on all 60 threads, scored by the kit's unmodified `score.py --tools`. Both runs made live model calls (0 cached answers), used `gemini-3.5-flash-lite` and ran the mock tools at their default 15% failure rate.
+The headline numbers are in [results.json](results.json). They come from the **20 held-out threads**, which we set aside before any tuning. They are taken from the **worse of two final runs** on all 60 threads, scored by the kit's unmodified `score.py --tools`. Both runs made live model calls (0 cached answers), used `gemini-3.5-flash-lite` and ran the mock tools at their default 15% failure rate.
 
 | | Held-out 20 (headline) | All 60 | Dev 40 | All 60, second run |
 |---|---|---|---|---|
-| Field accuracy | 96.3% | 97.8% | 98.6% | 98.0% |
-| Intent F1 | 0.969 | 0.954 | 0.954 | 0.968 |
-| Escalation recall | 100% | 100% | 100% | **88.8%** (missed D058) |
-| Booking accuracy | 95% | 95% | 95% | 95% |
+| Field accuracy | 98.6% | 99.2% | 99.5% | 99.0% |
+| Intent F1 | 0.969 | 0.949 | 0.948 | 0.975 |
+| Escalation recall | 100% | 100% | 100% | 100% |
+| Booking accuracy | 100% | 98.3% | 97.5% | 98.3% |
 | LLM calls / thread | 1.0 | 1.0 | 1.0 | 1.0 |
-| Tokens / thread | 2,049 | 2,033 | 2,025 | 2,030 |
-| Latency p50 / p95 | 5.6 s / 9.7 s | 5.2 s / 8.0 s | 5.0 s / 7.0 s | 5.3 s / 9.5 s |
+| Tokens / thread | 2,229 | 2,208 | 2,197 | 2,209 |
+| Latency p50 / p95 | 6.0 s / 14.0 s | 6.4 s / 14.6 s | 6.4 s / 14.6 s | 6.3 s / 16.5 s |
 
-Across both runs there were 0 duplicate tickets, 0 threads without a ticket, 0 schema-invalid outputs and 0 forbidden actions. Treat these as small-sample numbers: 20 threads give wide confidence intervals, which [docs/EXPERIMENTS.md](docs/EXPERIMENTS.md) reports.
+Across both runs there were 0 duplicate tickets, 0 threads without a ticket, 0 schema-invalid outputs and 0 forbidden actions. The one booking miss is D055, which cannot be booked while D052 holds the last place in its slot.
+
+**Read these numbers as an upper bound.**
+- **The held-out set is no longer blind.** After the first final runs on 9 Dec (held-out field accuracy 96.3%), we read its errors, and one later fix was prompted by a held-out thread.
+- **New threads do worse.** On 30 fresh threads, written and labelled by separate agents ([dev/fresh/](dev/fresh/)), the first run, before any fix, got 94.8% field accuracy and intent F1 0.888. That is our best estimate for unseen threads.
+- **Our own labels.** On the 40 threads we labelled ourselves, the final code gets 98.0% field accuracy and 97.5% booking accuracy.
+- **Small samples.** 20 threads give wide confidence intervals.
+
+[docs/EXPERIMENTS.md](docs/EXPERIMENTS.md) has the whole log. The final runs used a second free Gemini key (same model) after the first key's daily quota ran out.
 
 ## How it works
 ```mermaid

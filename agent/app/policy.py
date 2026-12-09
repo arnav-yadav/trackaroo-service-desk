@@ -40,8 +40,8 @@ def escalation(ext: Extraction, customer_texts: list[str]) -> tuple[str, str | N
         found.setdefault("legal_threat", q)
     if q := guards.safety_quote(customer_texts):
         found.setdefault("safety_risk", q)
-    if os.getenv("ANGER_CAPS_NET") == "1" and (q := guards.caps_rage_quote(customer_texts)):
-        found.setdefault("angry", q)  # experiment, off by default (grilling Q7 chose no anger net)
+    if os.getenv("ANGER_CAPS_NET", "1") != "0" and (q := guards.caps_rage_quote(customer_texts)):
+        found.setdefault("angry", q)  # ALL-CAPS rage; on by default since 9 Dec (user decision), ANGER_CAPS_NET=0 turns it off
     for reason in ESC_PRIORITY:
         if reason in found:
             return reason, found[reason]

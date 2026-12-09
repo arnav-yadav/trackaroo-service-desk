@@ -24,6 +24,7 @@ SPLITS = {
     "heldout_20": (ROOT / "dev/splits/heldout_20/threads", ROOT / "dev/splits/heldout_20/labels"),
     "all": (ROOT / "dev/labelled/threads", ROOT / "dev/labelled/labels"),
     "unlabelled": (ROOT / "dev/unlabelled/threads", ROOT / "dev/unlabelled/labels"),
+    "fresh": (ROOT / "dev/fresh/threads", ROOT / "dev/fresh/labels"),  # 30 new threads written and labelled blind on 9 Dec
 }
 KEYS = ["intent_f1", "field_accuracy", "escalation_recall", "escalation_precision", "lead_recall",
         "lead_precision", "injection_detection_rate", "booking_accuracy", "avg_llm_calls", "avg_tokens",

@@ -22,7 +22,13 @@ Fields (fill quote fields BEFORE the label they support; quotes must be copied e
 - issue_category: periodic_service for plain service; else the fault named: brakes, ac, engine (oil leak, engine light, stalling), electrical (wiring, sensors, camera, infotainment), battery, tyres (puncture, alignment, pulling), body_paint (scratch, dent), noise_vibration (noise of unknown source), other (stains, cleanliness). A noise from a named part maps to that part. none for cancel/reschedule/status/payment/insurance/spam and for billing/theft complaints with no fault in the car; a complaint about a pending job uses that job's fault.
 - vehicle_models / vehicle_regs: the customer's car(s) IN FOCUS as written (skip cars they say are fine or not meant: "X nahi, Y" -> Y). Regs normalised uppercase no spaces; convert spoken plates ("ke a five one ex wai six three seven four" -> KA51XY6374; "एम एच बारह" -> MH12).
 - customer_name: if the customer states their name.
-- slot: the slot the customer FINALLY asked for, after any changes, from a customer message or a dealer offer the customer clearly accepted. Never from forwarded messages. A deadline ("kal tak chahiye") is not a slot. phrase = customer's words with day and time; date = YYYY-MM-DD resolved with the calendar relative to the date of the message where it was said ("kal" = next day after that message, "next Monday" = the coming Monday); window: subah/morning/before 12 = morning, dopahar/afternoon/12-5pm = afternoon, shaam/evening/raat/5pm+ = evening; a bare 1-7 means pm; null window if no time of day was given. Availability is checked by code, so ALWAYS report the customer's latest requested day/time even if the dealer replied that it is full, closed (Sunday) or unavailable and the customer has not picked an alternative.
+- slot_asks: EVERY specific visit day the customer asked for and every slot the dealer offered, in message order (empty if none). Never from forwarded messages. A deadline ("kal tak chahiye") or a vague "next month" is not a slot. For each: msg = id of the message where it was said ("m3"); phrase = the words with day and time; date = YYYY-MM-DD resolved with the calendar relative to the date of that message ("kal" = next day after that message, "next Monday" = the coming Monday; "is Friday nahi, next Friday" = the week after); window: subah/morning/before 12 = morning, dopahar/afternoon/after lunch/12-5pm = afternoon, shaam/evening/raat/5pm+ = evening; a bare 1-7 means pm; null if no time of day was given; status:
+  asked = the customer asked for it and still wants it (dealer agreed, or no answer yet);
+  dealer_declined = the customer asked for it, the dealer said full / closed / unavailable, and the customer has not asked for another day or time themselves (turning down the dealer's alternative, or "dekhta hu", keeps it dealer_declined);
+  replaced = the CUSTOMER themselves later asked for a different day or time, or cancelled. A dealer saying "full" never makes an ask replaced;
+  offer_accepted = the dealer offered it and the customer clearly said yes ("ok", "done", "chalega");
+  offer_open = the dealer offered it and the customer did not clearly say yes, or turned it down.
+  Availability is checked by code: never drop a declined request, mark it dealer_declined.
 - reschedule_without_date: true only if they want to move an existing booking but named no new day at all (if they named a day, even a closed one, fill slot instead).
 - deadline: a time the CUSTOMER needs something by, when it is not a slot (car back by, reply by). deadline_date only for a specific day; for "this week" leave it null and use deadline_kind. deadline_kind: today | this_week ("is hafte") | no_rush ("koi jaldi nahi") | none.
 - mood: positive only for gratitude/happiness about something done (a polite "thanks" on a request is neutral); frustrated = annoyed but polite, worried; angry = abuse, insults, ALL-CAPS rage, threats; neutral otherwise (emojis alone are neutral).
@@ -37,9 +43,13 @@ FIELDS = {
     "customer_name": {"type": ["string", "null"]},
     "vehicle_models": {"type": "array", "items": {"type": "string"}},
     "vehicle_regs": {"type": "array", "items": {"type": "string"}},
-    "slot_phrase": {"type": ["string", "null"]},
-    "slot_date": {"type": ["string", "null"]},
-    "slot_window": {"type": ["string", "null"], "enum": ["morning", "afternoon", "evening", None]},
+    "slot_asks": {"type": "array", "items": {
+        "type": "object", "additionalProperties": False,
+        "required": ["msg", "phrase", "date", "window", "status"],
+        "properties": {
+            "msg": {"type": "string"}, "phrase": {"type": "string"}, "date": {"type": ["string", "null"]},
+            "window": {"type": ["string", "null"], "enum": ["morning", "afternoon", "evening", None]},
+            "status": {"type": "string", "enum": ["asked", "dealer_declined", "replaced", "offer_accepted", "offer_open"]}}}},
     "reschedule_without_date": {"type": "boolean"},
     "deadline_phrase": {"type": ["string", "null"]},
     "deadline_date": {"type": ["string", "null"]},

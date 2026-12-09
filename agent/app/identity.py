@@ -138,11 +138,20 @@ def choose_vehicle(customer: dict | None, thread: dict, intent: str, now: date,
         if norm_reg(c["reg_number"]) in regs:
             return c, "reg mentioned"
     rule_named = models_in_text(texts)  # negation-aware ("Baleno nahi, Punch hi" -> Punch)
+    cust_named = models_in_text([m["text"] for m in thread["messages"]
+                                 if m["sender"] == "customer" and m["type"] != "forwarded"])
     named = [canonical_model(m) for m in llm_models] if llm_models else rule_named
+    named += [m for m in cust_named if m not in named]   # a car the customer named counts even if the reader missed it
     owned = [c for c in cars if c["model"] in named]
     if len(owned) > 1:  # several owned cars mentioned: keep the ones not negated in the text
         kept = [c for c in owned if c["model"] in rule_named]
         owned = kept or owned
+    if len(owned) > 1:  # the customer's own words decide; cars only the dealer named ("i20 ya Verna?") do not
+        by_cust = [c for c in owned if c["model"] in cust_named]
+        if len(by_cust) == 1:
+            return by_cust[0], "model named by the customer"
+        if not by_cust:
+            owned = []
     if owned:
         if len(owned) > 1 and llm_models:   # the reader lists the car in focus first
             owned.sort(key=lambda c: named.index(c["model"]))

@@ -33,6 +33,12 @@ def test_check_date(phrase, llm, expected):
     assert dates.check_date(phrase, llm, WED_13)[0] == expected
 
 
+def test_contrast_outside_the_quoted_phrase_still_means_the_week_after():
+    msg = "sorry is friday nahi ho payega, next fri same time kar do"   # the model quotes only "next fri same time"
+    assert dates.check_date("next fri same time", date(2027, 1, 22), WED_13, msg)[0] == date(2027, 1, 22)
+    assert dates.check_date("next fri same time", None, WED_13)[0] == date(2027, 1, 15)
+
+
 def test_calendar_marks_sundays_and_range():
     from datetime import datetime
     cal = dates.calendar_block(datetime(2027, 1, 13, 10, 0))
@@ -148,3 +154,42 @@ def test_slot_from_injected_message_is_requested_but_not_booked():
     sd = policy.slot_decision(ext(intent="service_booking",
                                   slot=SlotAsk(phrase="mon morning", date="2027-01-18", window="morning", injected=True)))
     assert sd.slot_id is None and sd.requested == {"date": "2027-01-18", "window": "morning"} and not sd.unclear
+
+
+def test_final_ask_keeps_a_declined_request_and_ignores_open_offers():
+    from app.llm.reader import final_ask
+    msgs = [{"type": "text", "sender": "customer"}, {"type": "text", "sender": "dealer"},
+            {"type": "text", "sender": "customer"}, {"type": "text", "sender": "dealer"}, {"type": "forwarded", "sender": "customer"}]
+    a = lambda m, d, w, st: {"msg": m, "phrase": "x", "date": d, "window": w, "status": st}
+    assert final_ask([a("m1", "2027-01-15", "evening", "replaced"), a("m3", "2027-01-16", "evening", "dealer_declined"),
+                      a("m4", "2027-01-16", "afternoon", "offer_open")], msgs, [])[1:] == ("2027-01-16", "evening")
+    assert final_ask([a("m1", "2027-01-23", "morning", "dealer_declined"), a("m4", "2027-01-23", "afternoon", "asked")],
+                     msgs, [])[1:] == ("2027-01-23", "morning")   # a dealer offer mislabelled "asked" does not count
+    assert final_ask([a("m2", "2027-01-23", "afternoon", "offer_accepted")], msgs, [])[1:] == ("2027-01-23", "afternoon")
+    assert final_ask([a("m5", "2027-01-18", "morning", "asked")], msgs, []) == (None, None, None)   # forwarded
+    assert final_ask([a("m9", "2027-01-18", "morning", "asked")], msgs, []) == (None, None, None)   # no such message
+    assert final_ask([a("m1", "2027-01-14", "morning", "offer_accepted")], msgs, [])[1:] == ("2027-01-14", "morning")  # own ask the dealer agreed to
+    assert final_ask([a("m3", "2027-01-27", None, "asked")], msgs, [])[1:] == ("2027-01-27", None)  # day, no time
+
+
+def test_two_days_of_month_in_one_phrase_keep_the_models_choice():
+    msg = "Creta ki service 19 se 26 ko shift kar do, subah"
+    assert dates.check_date(msg, date(2027, 1, 26), WED_13)[0] == date(2027, 1, 26)
+    assert dates.check_date("20 nahi, 22 tareekh", None, WED_13)[0] == date(2027, 1, 22)
+    assert dates.check_date("23 tareekh", date(2027, 1, 24), WED_13)[0] == date(2027, 1, 23)   # one day named: rule wins
+
+
+@pytest.mark.parametrize("text, msg_day, want", [
+    ("ikkees ko subah rakh do", date(2027, 1, 15), date(2027, 1, 21)),               # Hindi number word
+    ("okay 26 shaam kar do phir", date(2027, 1, 15), date(2027, 1, 26)),             # bare day + day part
+    ("14 wala service booking 18 ko shift kar dijiye", date(2027, 1, 12), date(2027, 1, 18)),  # not only the first number
+    ("10,000 किमी वाली। 19 तारीख को दोपहर", date(2027, 1, 13), date(2027, 1, 19)),  # "10,000" is not a day
+    ("मैं 10 फरवरी को लौटूँगा", date(2027, 1, 11), date(2027, 2, 10)),              # Devanagari month
+])
+def test_grounding_finds_day_numbers_beside_a_date_marker(text, msg_day, want):
+    assert want in dates.dates_named(text, msg_day)
+
+
+def test_clock_times_and_amounts_are_not_days():
+    named = dates.dates_named("5 baje aaunga, 10,000 km service", date(2027, 1, 12))
+    assert not any(d.day in (5, 10) for d in named)

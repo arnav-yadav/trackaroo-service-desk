@@ -1,0 +1,9 @@
+F002: urgency low!=medium; requested_slot None!={'date': '2027-01-16', 'window': 'evening'}; booking ('not_needed', None)!=('awaiting_customer', None)
+F003: requested_slot None!={'date': '2027-01-23', 'window': 'morning'}; booking ('not_needed', None)!=('awaiting_customer', None)
+F006: needs_human (abstain ok=True)
+F007: needs_human (abstain ok=True)
+F010: needs_human (abstain ok=True)
+F012: urgency low!=high; requested_slot None!={'date': '2027-01-14', 'window': 'evening'}; booking ('not_needed', None)!=('booked', 'S0114E')
+F018: requested_slot None!={'date': '2027-01-16', 'window': 'morning'}; booking ('not_needed', None)!=('awaiting_customer', None)
+F019: issue_category periodic_service!=none
+F029: vehicle.model Hyundai Creta!=None

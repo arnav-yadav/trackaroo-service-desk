@@ -1,0 +1,10 @@
+F002: urgency low!=medium; requested_slot None!={'date': '2027-01-16', 'window': 'evening'}; booking ('not_needed', None)!=('awaiting_customer', None)
+F003: requested_slot {'date': '2027-01-23', 'window': 'afternoon'}!={'date': '2027-01-23', 'window': 'morning'}; booking ('booked', 'S0123A')!=('awaiting_customer', None)
+F006: booking ('not_needed', None)!=('awaiting_customer', None)
+F007: vehicle.model Hyundai i20!=None; vehicle.reg_number KA41WM6870!=None
+F010: needs_human (abstain ok=True)
+F012: intent service_booking!=pickup_drop; vehicle.model Toyota Innova Crysta!=MG Hector; vehicle.reg_number KA51JA6222!=KA05XC3379; issue_category periodic_service!=none
+F013: intent service_booking!=pickup_drop
+F014: intent service_booking!=complaint; mood neutral!=frustrated
+F028: intent service_booking!=other; issue_category periodic_service!=none; urgency high!=low; requested_slot {'date': '2027-01-16', 'window': 'morning'}!=None; booking ('awaiting_customer', None)!=('not_needed', None)
+F029: vehicle.model Hyundai Creta!=None

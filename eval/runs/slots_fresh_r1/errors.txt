@@ -1,0 +1,11 @@
+F001: urgency low!=medium; requested_slot None!={'date': '2027-01-14', 'window': 'afternoon'}; booking ('not_needed', None)!=('booked', 'S0114A')
+F002: urgency low!=medium; requested_slot None!={'date': '2027-01-16', 'window': 'evening'}; booking ('not_needed', None)!=('awaiting_customer', None)
+F004: urgency low!=medium; requested_slot None!={'date': '2027-01-18', 'window': 'afternoon'}; booking ('not_needed', None)!=('booked', 'S0118A')
+F006: booking ('not_needed', None)!=('awaiting_customer', None)
+F007: needs_human (abstain ok=True)
+F010: needs_human (abstain ok=True)
+F012: issue_category periodic_service!=none; urgency low!=high; requested_slot None!={'date': '2027-01-14', 'window': 'evening'}; booking ('not_needed', None)!=('booked', 'S0114E')
+F013: urgency low!=medium; requested_slot None!={'date': '2027-01-15', 'window': 'morning'}; booking ('not_needed', None)!=('booked', 'S0115M')
+F018: requested_slot None!={'date': '2027-01-16', 'window': 'morning'}; booking ('not_needed', None)!=('awaiting_customer', None)
+F019: intent payment_query!=complaint
+F029: vehicle.model Hyundai Creta!=None

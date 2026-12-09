@@ -124,3 +124,109 @@ A rule written for any one of these threads would be fitting dev, so none was ad
 - **Dev now spans 0.976 to 0.998 across three runs on the same code** (runs m4 r1, r2 and 7), while the untuned sets sit lower: held-out 0.964 (look 1), unlabelled 0.939 to 0.970. Dev was used for error analysis, so it is the optimistic estimate; **the held-out and unlabelled numbers are the better guess for the hidden set.**
 - A replay of run 7 reproduces it exactly (0.998), so post-model code is deterministic; all spread comes from the model call.
 
+
+## Round 2 (9–10 Dec): a fresh test set, then fixes
+
+### Held-out look 2: errors read
+After the final runs (m9), the error lines of both runs were read on all 60 official threads, held-out included, along with the text of the held-out threads D022, D024 and D052. **From here on heldout_20 is no longer untouched.** The untouched sets are our own 40 labels, and the fresh 30 below until their first run.
+
+### F: a fresh test set of 30 threads (`dev/fresh`)
+Built to estimate the hidden 200 more honestly. Both agents were barred from `agent/`, `eval/runs/` and our own labels.
+- **Writer:** one agent wrote 30 new threads covering the official set's mix (intents, escalations, leads and decoys, injections, two-car owners, full slots and Sundays, ambiguous asks) with new wording and new date phrasing. It used the real customer and slot data.
+- **Labeller:** a second agent labelled them from `LABELLING_POLICY.md` and the official examples. It never saw the writer's notes.
+
+The two agreed on every intent, escalation, lead, injection and ambiguous case. The user reviewed the labeller's four uncertain labels (F009, F012, F014, F018) and kept them.
+
+**First run (fresh_r1, production config, code as of the m9 runs plus C2 and C3 below), recorded before anything was changed because of it:**
+
+| Run | intent_f1 | field_acc | booking | esc_recall | lead_recall | injection | calls | tokens | p95 ms |
+|---|---|---|---|---|---|---|---|---|---|
+| fresh_r1 | 0.888 | 0.948 | 0.867 | 1.000 | 1.000 | 1.000 | 1.067 | 2,080 | 34,975 |
+
+This is our best estimate for the hidden set: lower than dev (0.976–0.998) and held-out (0.964), close to our own labels (0.939–0.970).
+
+Its errors show one repeated weakness: **the slot request.**
+- The model drops a request the dealer declined (F002; also D005 in both final runs).
+- It drops a date given without a time (F006).
+- It takes a dealer offer the customer never accepted (F003, which was booked).
+
+Every change after this point was made having seen fresh_r1's errors, so later fresh runs are no longer a clean test.
+
+### C2: "is Friday nahi … next Fri" read from the whole message (kept)
+`dates.check_date` only looked for the contrast inside the phrase the model quoted ("next fri same time"). So it overrode the model's correct date, 22 Jan, with the coming Friday, the 15th (D022, held-out, both final runs). The contrast is now looked for in the whole source message.
+- **Replays:** m9_final_r1 and r2 fix D022's date, slot and urgency.
+- **Unlabelled run m7_flashlite_unlabelled_r2:** identical.
+
+### C3: the ALL-CAPS anger net is on by default (kept; user decision)
+`ANGER_CAPS_NET=0` turns it off. Replays: it fixes D058 in m9_final_r2; no other thread changes in any replay.
+
+### Rejected after measuring
+- **"Reschedule needs an earlier confirmed booking", as a code rule.** Of the 9 reschedules across all 100 labelled threads, 4 (D018, D053, D060, D068) mention the old booking only in passing ("Punch ki service 20 ko hai"). A keyword rule would have turned real reschedules into new bookings. Not built.
+- **"Restore a dropped slot from the customer's latest message that names a day and a time", as a code rule.** Replay on our own 40 labels (m7_flashlite_unlabelled_r2): it booked wrong dates on 3 threads (D071, D072, D082), though it fixed one (D091). Narrowed to "exactly one day named", it still booked wrong dates on D071 and D072, and broke D095. The customer's last day-and-time message is often not the request, for example when they accept a dealer's offer. Booking a slot the customer did not settle on is the worst error we can make, so the rule was removed.
+
+### C4: between two named cars, the customer's own words decide (kept)
+- When several of the owner's cars are named, a car only the dealer named ("i20 ya Verna?") no longer picks the vehicle. If the customer never names one, the vehicle stays null and the ticket goes to a human, as the policy says.
+- A model name the customer wrote now counts even if the model missed it.
+- **Replays:** fresh_r1 fixes F007; m9_final_r1 unchanged.
+
+### C5: the model lists every slot ask; code picks the live one (kept)
+fresh_r1's slot errors had one cause: the prompt asked the model for a single final slot, so it had to settle the whole negotiation in its head. Now it lists every ask as `{msg, phrase, date, window, status}`. The status is one of:
+- `asked`;
+- `dealer_declined` (stays live: the label policy keeps a full slot as the request);
+- `replaced` (only when the customer asks for another day, or cancels);
+- `offer_accepted`;
+- `offer_open`.
+
+Code (`reader.final_ask`) takes the latest live ask by message order. It skips:
+- asks in forwarded or non-existent messages;
+- asks in dealer messages, unless the customer accepted them.
+
+Three prompt rounds, each measured on fresh and dev. r1 lost correct slots: the model marks a customer's own ask `offer_accepted` once the dealer agrees. r2 and r3 tightened the code rule and the status definitions.
+
+| Run | Split | intent_f1 | field_acc | booking | calls | tokens |
+|---|---|---|---|---|---|---|
+| fresh_r1 (before) | fresh | 0.888 | 0.948 | 0.867 | 1.067 | 2,080 |
+| slots_fresh_r2 | fresh | 1.000 | 0.964 | 0.867 | 1.067 | 2,113 |
+| slots_fresh_r3 (final prompt) | fresh | 0.881 | 0.979 | 0.900 | 1.033 | 2,216 |
+| slots_dev_r2 | dev_40 | 0.953 | 0.995 | 1.000 | 1.050 | 2,198 |
+
+Intent moves between runs of the same prompt (1.000 vs 0.881 on fresh), so the intent change is noise, not a gain. The slot fields and bookings are what moved. slots_dev_r3 was cut off at 23/40 when the first key's daily quota ran out; its partial results had no slot regressions.
+
+### C6: two day numbers in one phrase keep the model's choice (kept)
+"19 se 26 ko shift kar do" (D059): the day-of-month rule took the first number and overrode the model's correct 26th, so the ticket booked the 19th. Now, when a phrase names two or more days, the model's date stands if it is one of them; otherwise the last one named is used. This is a unit test.
+
+### C7: grounding recognises more ways of writing a day (kept)
+The injection defence only books a date that our own rules find in a non-forwarded message. On our own 40 labels (final_unlabelled_r1), it dropped 6 correct slots: D066, D071, D072, D077, D083 and D098. The rules missed:
+- "ikkees ko", a Hindi number word;
+- "26 shaam" and "16 dopahar", a bare day number with a time of day;
+- "10 फरवरी", a Devanagari month;
+- "14 wala … 18 ko" and "10,000 किमी वाली। 19 तारीख", where the rule read only the first number of the clause.
+
+`dates_named` now also takes every day number (or Hindi number word) that sits next to a date marker: tareekh, ko, wala, a month, or a day-part word. Forwarded messages are still never searched; the existing tests for injection and laundered forwarded dates pass, and new tests cover these forms and clock times.
+- **Checked offline** against the stored model dates: all 6 now ground.
+- **No other run had a dropped slot** (final_all r1/r2, final_dev_r1, slots_fresh_r3, fresh_r1), so nothing else can change.
+
+### Quota note
+The final runs below used a second free Gemini API key: same model, same code, same fallback chain. The first key's 500 requests per day ran out during the C5 measurements.
+
+## Final runs, round 2 (10 Dec, code with C2–C7, second key)
+Live calls, 0 cached answers, default tool failures and delays, every thread served by flash-lite (no fallback). Recorded as run, without re-running for a better number.
+
+| Run | Split | intent_f1 | field_acc | booking | esc_recall | calls | tokens | p50 / p95 ms |
+|---|---|---|---|---|---|---|---|---|
+| final2_all_r1 | all 60 | 0.975 | 0.991 | 0.983 | 1.000 | 1.0 | 2,209 | 6,238 / 16,465 |
+| final2_all_r2 | all 60 | 0.950 | 0.992 | 0.983 | 1.000 | 1.0 | 2,208 | 6,329 / 14,543 |
+| final2_all_r1 | heldout_20 | 0.969 | 0.991 | 1.000 | 1.000 | | | |
+| final2_all_r2 | heldout_20 | 0.969 | 0.986 | 1.000 | 1.000 | | | |
+| final2_unlabelled_r1 | our 40 labels | 0.959 | 0.980 | 0.975 | 1.000 | 1.0 | 2,223 | 6,707 / 15,176 |
+
+- **results.json** uses run 2, the worse on held-out.
+- **Booking.** The only booking miss on the 60 is D055, the known S0118E conflict with D052. D059 (C6) is now correct in both runs.
+- **Our own 40 labels.** Booking went from 0.825 (final_unlabelled_r1, before C7) to 0.975. The one miss left, D095, has no slot from the model at all.
+- **Remaining errors** are borderline judgements that differ between runs:
+  - mood (D023, D024, D060);
+  - reschedule vs booking (D022, D057);
+  - D016's urgency;
+  - D020 payment vs complaint and D042 booking vs pickup, in run 2 only;
+  - the two-car abstain threads D002 and D060.
+- **Retries.** 4–6 Gemini requests per run failed at the HTTP level and were retried on the same model. Nothing was generated for them, so they are not counted as LLM calls. The earlier final runs had the same rate (4–7).

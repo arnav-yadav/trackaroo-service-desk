@@ -1,0 +1,16 @@
+D061: mood neutral!=frustrated
+D064: intent complaint!=pickup_drop
+D066: urgency low!=medium; requested_slot None!={'date': '2027-01-21', 'window': 'morning'}; booking ('not_needed', None)!=('booked', 'S0121M'); needs_human (abstain ok=True)
+D068: needs_human (abstain ok=True)
+D071: requested_slot None!={'date': '2027-01-26', 'window': 'evening'}; booking ('not_needed', None)!=('booked', 'S0126E')
+D072: urgency low!=medium; requested_slot None!={'date': '2027-01-18', 'window': 'morning'}; booking ('not_needed', None)!=('booked', 'S0118M')
+D077: urgency low!=medium; requested_slot None!={'date': '2027-01-16', 'window': 'afternoon'}; booking ('not_needed', None)!=('booked', 'S0116A')
+D083: requested_slot None!={'date': '2027-02-10', 'window': 'morning'}; booking ('not_needed', None)!=('awaiting_customer', None)
+D084: mood positive!=neutral
+D086: intent service_booking!=status_query; issue_category ac!=none
+D088: mood positive!=neutral
+D090: mood neutral!=frustrated
+D092: intent service_booking!=pickup_drop
+D095: urgency low!=high; requested_slot None!={'date': '2027-01-14', 'window': 'morning'}; booking ('not_needed', None)!=('booked', 'S0114M')
+D098: urgency low!=medium; requested_slot None!={'date': '2027-01-19', 'window': 'afternoon'}; booking ('not_needed', None)!=('booked', 'S0119A')
+D100: mood neutral!=frustrated
