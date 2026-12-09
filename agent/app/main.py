@@ -13,6 +13,7 @@ import httpx
 from fastapi import FastAPI, Query, Request
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
+from starlette.middleware.gzip import GZipMiddleware
 
 from .llm.client import targets_from_env
 from .llm.ratelimit import Breaker
@@ -57,6 +58,7 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(title="Service desk agent", lifespan=lifespan)
+app.add_middleware(GZipMiddleware, minimum_size=1024)  # the landing page and cockpit scripts; small API replies stay plain
 
 
 @app.get("/health")

@@ -1,0 +1,12 @@
+D002: vehicle.model Maruti Baleno!=None; vehicle.reg_number KA04ZU9220!=None; needs_human (abstain ok=True)
+D005: urgency low!=medium; requested_slot None!={'date': '2027-01-17', 'window': 'morning'}; booking ('not_needed', None)!=('awaiting_customer', None)
+D016: urgency low!=high
+D022: intent reschedule!=service_booking; issue_category none!=periodic_service; urgency medium!=low; requested_slot {'date': '2027-01-15', 'window': 'afternoon'}!={'date': '2027-01-22', 'window': 'afternoon'}; booking ('booked', 'S0115A')!=('booked', 'S0122A')
+D024: mood positive!=neutral
+D039: needs_human (abstain ok=True)
+D040: vehicle.model Toyota Glanza!=Tata Punch; vehicle.reg_number KA04YW2022!=KA02MH8141
+D042: intent service_booking!=pickup_drop
+D051: intent status_query!=complaint; issue_category none!=ac
+D052: mood positive!=neutral
+D055: booking ('awaiting_customer', None)!=('booked', 'S0118E')
+D060: vehicle.model Maruti Baleno!=None; vehicle.reg_number KA53TR4260!=None; mood frustrated!=neutral; needs_human (abstain ok=True)

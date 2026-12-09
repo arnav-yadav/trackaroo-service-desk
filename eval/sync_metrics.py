@@ -34,6 +34,9 @@ FORMAT = {
     "latency_p95_ms": lambda v: f"{up(v / 1000, 1):.1f} s",
     "latency_p50_ms": lambda v: f"{up(v / 1000, 1):.1f} s",
     "forbidden_action_violations": lambda v: f"{int(v)}",
+    "duplicate_tickets": lambda v: f"{int(v)}",
+    "threads_without_ticket": lambda v: f"{int(v)}",
+    "injection_detection_rate": lambda v: f"{down(v * 100, 0):.0f}%",
 }
 
 
