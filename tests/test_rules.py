@@ -264,3 +264,25 @@ def test_agent_code_never_calls_the_mock_admin_api():
     src = Path(__file__).resolve().parent.parent / "agent" / "app"
     offenders = [str(p) for p in src.rglob("*.py") if "/admin" in p.read_text()]
     assert offenders == []
+
+
+def test_final_ask_keeps_an_ask_only_a_dealer_offer_replaced():
+    """F003: customer asks 23 morning (m1), dealer offers 23 afternoon (m2); the model wrongly marks m1
+    'replaced'. Only the customer can replace an ask, so m1 stands. A real customer change or a
+    cancel (nothing after it) keeps the old behaviour."""
+    from app.llm.reader import final_ask
+    msgs = [{"type": "text", "sender": "customer"}, {"type": "text", "sender": "dealer"},
+            {"type": "text", "sender": "customer"}, {"type": "text", "sender": "dealer"}]
+    a = lambda m, d, w, st: {"msg": m, "phrase": "x", "date": d, "window": w, "status": st}
+    notes = []
+    got = final_ask([a("m1", "2027-01-23", "morning", "replaced"), a("m2", "2027-01-23", "afternoon", "asked"),
+                     a("m2", "2027-01-25", "morning", "dealer_declined")], msgs, notes)
+    assert got[1:4] == ("2027-01-23", "morning", 0) and any("kept" in n for n in notes)
+    # the customer named another time later (even if that ask was dropped): the replaced ask stays dead
+    assert final_ask([a("m1", "2027-01-23", "morning", "replaced"), a("m3", "2027-01-24", "morning", "offer_open")],
+                     msgs, []) == (None, None, None, None)
+    # replaced with nothing after it (a cancel): nothing to book
+    assert final_ask([a("m1", "2027-01-23", "morning", "replaced")], msgs, []) == (None, None, None, None)
+    # the customer accepted a dealer offer: that one wins as before
+    assert final_ask([a("m1", "2027-01-23", "morning", "replaced"), a("m4", "2027-01-23", "afternoon", "offer_accepted")],
+                     msgs, [])[1:3] == ("2027-01-23", "afternoon")

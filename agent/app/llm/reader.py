@@ -52,6 +52,36 @@ def _msg_for(phrase: str | None, thread: dict, now: date, index: int | None = No
 LIVE_ASKS = {"asked", "dealer_declined", "offer_accepted"}   # replaced and unaccepted offers never book
 
 
+def _msg_index(a: dict, msgs: list[dict]) -> int:
+    try:
+        i = int(str(a.get("msg", "")).lstrip("mM")) - 1
+    except ValueError:
+        return -1
+    return i if 0 <= i < len(msgs) else -1
+
+
+def _misreplaced(asks, msgs: list[dict]) -> int | None:
+    """The prompt's rule: only the CUSTOMER can replace an ask; a dealer offer never does. When the model
+    marks the customer's ask 'replaced' but every ask after it sits in a dealer message the customer
+    never accepted, that ask still stands (as dealer_declined). Returns its index in asks, or None."""
+    asks = asks if isinstance(asks, list) else []
+    own = []
+    for n, a in enumerate(asks):
+        if not isinstance(a, dict) or a.get("status") != "replaced":
+            continue
+        i = _msg_index(a, msgs)
+        if i >= 0 and msgs[i].get("sender") == "customer" and msgs[i].get("type") != "forwarded" and a.get("date"):
+            own.append((i, n))
+    if not own:
+        return None
+    i, n = max(own)
+    later = [(b, _msg_index(b, msgs)) for b in asks if isinstance(b, dict) and b is not asks[n]]
+    later = [(b, j) for b, j in later if j > i or (j == -1)]
+    if not later or any(j == -1 or msgs[j].get("sender") == "customer" for _, j in later):
+        return None   # no replacement at all (a cancel), or the customer did name another time
+    return n
+
+
 def final_ask(asks, msgs: list[dict], notes: list) -> tuple[str | None, str | None, str | None, int | None]:
     """(phrase, date, window, message index) of the latest ask that still stands, by message order. Asks the model places
     in forwarded text, or in a message that does not exist, are skipped (injection defence)."""
@@ -72,7 +102,11 @@ def final_ask(asks, msgs: list[dict], notes: list) -> tuple[str | None, str | No
         notes.append("slot asks: " + "; ".join(f"{a.get('msg')} {a.get('date')} {a.get('window')} {a.get('status')}"
                                                for a in asks if isinstance(a, dict))[:300])
     if not live:
-        return None, None, None, None
+        a_n = _misreplaced(asks, msgs)
+        if a_n is None:
+            return None, None, None, None
+        notes.append(f"slot ask {asks[a_n].get('msg')} kept: only a dealer offer came after it")
+        live.append((_msg_index(asks[a_n], msgs), a_n, asks[a_n]))
     i, _, a = max(live, key=lambda x: (x[0], x[1]))
     w = a.get("window") if a.get("window") in ("morning", "afternoon", "evening") else None
     return a.get("phrase") or None, a.get("date") or None, w, i

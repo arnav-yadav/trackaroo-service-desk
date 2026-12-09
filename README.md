@@ -60,7 +60,7 @@ Our own harness, which calls those scripts unmodified:
 ```bash
 python eval/run_eval.py --name my_run --split all   # writes eval/runs/my_run/{outputs,score.json,errors.txt}
 python eval/sync_metrics.py                         # copies results.json numbers into the landing page
-pytest -q                                           # 169 tests
+pytest -q                                           # 171 tests
 ```
 
 ## Repository map
