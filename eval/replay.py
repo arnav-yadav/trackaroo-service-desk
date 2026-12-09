@@ -46,19 +46,27 @@ async def main():
     ap.add_argument("--from", dest="src", required=True)
     ap.add_argument("--name", required=True)
     ap.add_argument("--tools", default="http://localhost:8082")
+    ap.add_argument("--store", action="store_true",
+                    help="also write each row to the cockpit store (DESK_DB), tagged replay, keeping the "
+                         "original run's latency and serving model so the cockpit's meter is not flattered")
     a = ap.parse_args()
+    desk = None
+    if a.store:
+        from app.store import Store
+        desk = Store(seed=None)
     src = ROOT / "eval/runs" / a.src
     split = json.loads((src / "score.json").read_text())["split"]
     threads_dir, labels_dir = SPLITS[split]
-    exts = {r["thread_id"]: r["extraction"] for r in map(json.loads, (src / "traces.jsonl").open())}
+    src_traces = {r["thread_id"]: r for r in map(json.loads, (src / "traces.jsonl").open())}
+    exts = {tid: r["extraction"] for tid, r in src_traces.items()}
     orig = {f.stem: json.loads(f.read_text()) for f in (src / "outputs").glob("*.json")}
     out_dir = ROOT / "eval/runs" / a.name / "outputs"
     out_dir.mkdir(parents=True, exist_ok=True)
     requests.post(a.tools + "/admin/reset", timeout=10)  # eval harness only (the agent never calls /admin)
 
     async with httpx.AsyncClient() as h:
-        tools = ToolsClient(a.tools, h)
         for tf in sorted(threads_dir.glob("*.json")):
+            tools = ToolsClient(a.tools, h)        # one per thread, as the agent does per request
             thread = json.loads(tf.read_text())
             tid = thread["thread_id"]
             ext = exts.get(tid) or {}              # missing trace -> reader raises -> rules fallback
@@ -74,6 +82,15 @@ async def main():
 
             t0 = time.monotonic()
             ticket, trace = await pipeline.process(thread, tools, reader)
+            if desk:
+                o, st = orig.get(tid) or {}, src_traces.get(tid) or {}
+                u = (o.get("output") or {}).get("usage") or {}
+                trace["latency_ms"] = o.get("latency_ms", trace.get("latency_ms"))
+                if ext.get("source") == "llm":
+                    trace["llm_log"] = [{"llm": m, "served_by": m, "replayed_from": a.src, "ms": None,
+                                         "usage": {k: u.get(k, 0) for k in ("prompt_tokens", "completion_tokens")}}
+                                        for m in (st.get("served_by") or [])[-1:]]
+                desk.save(thread, ticket, trace, source="replay")
             (out_dir / f"{tid}.json").write_text(json.dumps({"output": ticket, "http_status": 200,
                 "latency_ms": int((time.monotonic() - t0) * 1000), "error": None, "notes": trace.get("reader_notes")}))
     r = score(out_dir, labels_dir, a.tools)

@@ -80,7 +80,7 @@ def save_traces(agent_url: str, ids: set[str], run_dir: Path, since: float) -> i
     for t in traces:                      # newest first: latest trace per thread, from THIS run only
         if t.get("thread_id") in ids and t["thread_id"] not in latest and t.get("ts", 0) >= since:
             latest[t["thread_id"]] = t
-    rows = [{"thread_id": tid, "degraded": t.get("degraded"), "rate_limited": t.get("rate_limited", 0),
+    rows = [{"thread_id": tid, "trace_id": t.get("trace_id"), "degraded": t.get("degraded"), "rate_limited": t.get("rate_limited", 0),
              "served_by": [e.get("served_by") for e in t.get("llm_log") or [] if e.get("served_by")],
              "llm_errors": [e.get("kind") for e in t.get("llm_log") or [] if e.get("error")],
              "cached": sum(bool(e.get("cached")) for e in t.get("llm_log") or []),

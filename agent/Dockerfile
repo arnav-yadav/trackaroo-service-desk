@@ -6,6 +6,8 @@ COPY agent/requirements.txt agent/requirements.txt
 RUN pip install --no-cache-dir -r agent/requirements.txt
 COPY schema ./schema
 COPY agent/app ./agent/app
+COPY agent/web ./agent/web
+COPY agent/data ./agent/data
 WORKDIR /srv/agent
 ENV PORT=8000
 EXPOSE 8000

@@ -93,14 +93,15 @@ async def _process(thread: dict, tools: ToolsClient, reader: Reader, t0: float) 
     for k in usage:
         usage[k] += int(u.get(k, 0)) + int(partial.get(k, 0))
     trace["extraction"] = ext.model_dump()
-    trace["customer"] = {"customer_id": (customer or {}).get("customer_id"), "how": how}
+    trace["customer"] = {"customer_id": (customer or {}).get("customer_id"), "name": (customer or {}).get("name"), "how": how}
 
     # 2. second chance at identity with regs the reader found (spoken plates in voice notes)
     if customer is None and ext.regs_mentioned and time.monotonic() - t0 < MAIN_DEADLINE:
         try:
             customer, how = await identity.resolve_customer(
                 tools, {**thread, "messages": []}, t0 + MAIN_DEADLINE, extra_regs=ext.regs_mentioned)
-            trace["customer"] = {"customer_id": (customer or {}).get("customer_id"), "how": how + " (reader)"}
+            trace["customer"] = {"customer_id": (customer or {}).get("customer_id"), "name": (customer or {}).get("name"),
+                                 "how": how + " (reader)"}
         except Exception:
             pass
 

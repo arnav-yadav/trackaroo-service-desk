@@ -4,21 +4,27 @@ POST /process never returns non-200 for a thread it can parse: a non-200 or a sc
 body loses the whole thread in scoring, so failures degrade into a conservative ticket instead."""
 import json
 import os
-from collections import OrderedDict
+import time
+from collections import defaultdict, deque
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 import httpx
 from fastapi import FastAPI, Query, Request
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
 
 from .llm.client import targets_from_env
 from .llm.ratelimit import Breaker
 from .llm.reader import LLMReader
 from .pipeline import process, rules_reader
+from .store import Store
 from .tools import ToolsClient
 
-TRACES: "OrderedDict[str, dict]" = OrderedDict()  # recent traces for the cockpit (SQLite later)
-MAX_TRACES = 500
+MAX_TRACES = 500          # most rows one /api call returns
+WEB = Path(__file__).resolve().parents[1] / "web"
+DEMO_PER_IP_HOUR = int(os.getenv("DEMO_PER_IP_HOUR", "12"))   # /api/try only; /process is never limited
+DEMO_DAILY_CAP = int(os.getenv("DEMO_DAILY_CAP", "200"))      # bounds the free LLM quota the demo can spend
 MAX_BODY = 512_000  # bytes; real threads are < 10 KB. Bounds message count and text size too.
 
 
@@ -44,6 +50,8 @@ async def lifespan(app: FastAPI):
     app.state.breaker = Breaker()
     targets = targets_from_env()
     app.state.reader = LLMReader(app.state.http, app.state.breaker, targets) if targets else rules_reader
+    app.state.store = Store()
+    app.state.started = time.time()
     yield
     await app.state.http.aclose()
 
@@ -60,8 +68,7 @@ async def health(request: Request):
             "llm_cache": bool(os.getenv("LLM_CACHE_DIR"))}  # eval-only replay cache: must be false in production
 
 
-@app.post("/process")
-async def process_thread(request: Request):
+async def run_thread(request: Request) -> JSONResponse:
     body = await request.body()
     if len(body) > MAX_BODY:
         return JSONResponse({"error": f"body over {MAX_BODY} bytes"}, status_code=413)
@@ -73,19 +80,172 @@ async def process_thread(request: Request):
         return JSONResponse({"error": problem}, status_code=422)
     tools = ToolsClient(os.getenv("MOCK_TOOLS_URL", "http://localhost:8081"), request.app.state.http)
     ticket, trace = await process(thread, tools, request.app.state.reader)
-    TRACES[trace["trace_id"]] = trace
-    while len(TRACES) > MAX_TRACES:
-        TRACES.popitem(last=False)
+    request.app.state.store.save(thread, ticket, trace)  # best-effort, after the ticket is filed
     return JSONResponse(ticket, headers={"X-Trace-Id": trace["trace_id"]})
 
 
+@app.post("/process")
+async def process_thread(request: Request):
+    return await run_thread(request)
+
+
+# ---- cockpit API (/app) -------------------------------------------------------------------
+
+class DemoLimiter:
+    """Per-IP hourly and global daily limits for the public "try a thread" box. The IP comes from
+    the first X-Forwarded-For hop (the host's proxy sets it); a client can spoof that hop, which is
+    why the global daily cap is the real bound on quota spend."""
+    def __init__(self):
+        self.ip: dict[str, deque] = defaultdict(deque)
+        self.day, self.used = time.strftime("%Y-%m-%d"), 0
+
+    def check(self, ip: str) -> str | None:
+        now, today = time.time(), time.strftime("%Y-%m-%d")
+        if today != self.day:
+            self.day, self.used = today, 0
+        q = self.ip[ip]
+        while q and now - q[0] > 3600:
+            q.popleft()
+        if self.used >= DEMO_DAILY_CAP:
+            return f"the demo's daily limit ({DEMO_DAILY_CAP} threads) is used up; it resets at midnight"
+        if len(q) >= DEMO_PER_IP_HOUR:
+            wait = int(3600 - (now - q[0])) // 60 + 1 if q else 60
+            return f"{DEMO_PER_IP_HOUR} threads an hour per visitor; try again in {wait} min"
+        q.append(now)
+        self.used += 1
+        return None
+
+
+LIMITER = DemoLimiter()
+
+
+def client_ip(request: Request) -> str:
+    fwd = request.headers.get("x-forwarded-for", "")
+    return fwd.split(",")[0].strip() or (request.client.host if request.client else "?")
+
+
+@app.post("/api/try")
+async def try_thread(request: Request):
+    """The cockpit's "run a thread" box: /process behind a demo rate limit."""
+    if why := LIMITER.check(client_ip(request)):
+        return JSONResponse({"error": why}, status_code=429)
+    return await run_thread(request)
+
+
 @app.get("/api/trace/{trace_id}")
-async def get_trace(trace_id: str):
-    t = TRACES.get(trace_id)
-    return t if t else JSONResponse({"error": "not found"}, status_code=404)
+async def get_trace(request: Request, trace_id: str):
+    row = request.app.state.store.get(trace_id)
+    if not row:
+        return JSONResponse({"error": "not found"}, status_code=404)
+    return {**row["trace"], "thread": row["thread"], "ticket_out": row["ticket"],
+            "source": row["source"], "handover": row["handover"]}
 
 
 @app.get("/api/traces")
-async def list_traces(thread_id: str | None = None, limit: int = Query(50, ge=1, le=MAX_TRACES)):
-    items = [t for t in reversed(TRACES.values()) if not thread_id or t.get("thread_id") == thread_id]
-    return items[:limit]
+async def list_traces(request: Request, thread_id: str | None = None,
+                      limit: int = Query(50, ge=1, le=MAX_TRACES)):
+    return request.app.state.store.traces(limit, thread_id)
+
+
+def served_by(trace: dict) -> str:
+    for e in reversed(trace.get("llm_log") or []):
+        if isinstance(e, dict) and e.get("served_by"):
+            return e["served_by"]
+    return "rules" if trace.get("degraded") or not trace.get("llm_log") else "?"
+
+
+def queue_item(r: dict) -> dict:
+    t, k, th = r["trace"], r["ticket"], r["thread"]
+    msgs = [m for m in th.get("messages", []) if isinstance(m, dict)]
+    last = next((m for m in reversed(msgs) if m.get("sender") == "customer"), msgs[-1] if msgs else {})
+    return {
+        "trace_id": r["trace_id"], "thread_id": r["thread_id"], "ts": r["ts"], "source": r["source"],
+        "handover": r["handover"], "customer": (t.get("customer") or {}).get("name"),
+        "channel": last.get("channel"), "snippet": (last.get("text") or "")[:140], "messages": len(msgs),
+        "intent": k.get("intent"), "urgency": k.get("urgency"), "mood": k.get("mood"),
+        "escalation": (k.get("escalation") or {}).get("reason"), "booking": (k.get("booking") or {}).get("status"),
+        "needs_human": k.get("needs_human"), "injection": k.get("injection_detected"),
+        "lead": (k.get("sales_lead") or {}).get("interest"), "vehicle": (k.get("vehicle") or {}).get("model"),
+        "latency_ms": t.get("latency_ms"), "degraded": t.get("degraded"), "served_by": served_by(t),
+        "llm_calls": (k.get("usage") or {}).get("llm_calls"),
+        "tokens": sum((k.get("usage") or {}).get(x, 0) for x in ("prompt_tokens", "completion_tokens")),
+    }
+
+
+@app.get("/api/queue")
+async def queue(request: Request, limit: int = Query(200, ge=1, le=MAX_TRACES)):
+    return [queue_item(r) for r in request.app.state.store.recent(limit)]
+
+
+def pct(xs: list[float], p: float) -> float | None:
+    xs = sorted(xs)
+    return xs[min(len(xs) - 1, int(round(p * (len(xs) - 1))))] if xs else None
+
+
+@app.get("/api/metrics")
+async def metrics(request: Request, window: int = Query(100, ge=1, le=MAX_TRACES)):
+    """The cockpit's live meter: the last `window` threads, live ones first (replay rows only
+    when nothing live has run yet, and then labelled so)."""
+    rows = [queue_item(r) for r in request.app.state.store.recent(MAX_TRACES)]
+    live = [r for r in rows if r["source"] == "live"]
+    use = (live or rows)[:window]
+    lat = [r["latency_ms"] for r in use if r["latency_ms"] is not None]
+    n = len(use) or 1
+    return {
+        "source": "live" if live else "replay", "n": len(use),
+        "avg_llm_calls": sum(r["llm_calls"] or 0 for r in use) / n,
+        "avg_tokens": sum(r["tokens"] or 0 for r in use) / n,
+        "latency_p50_ms": pct(lat, 0.5), "latency_p95_ms": pct(lat, 0.95),
+        "degraded": sum(bool(r["degraded"]) for r in use),
+        "served_by": {s: sum(r["served_by"] == s for r in use) for s in {r["served_by"] for r in use}},
+        "series": [{"ts": r["ts"], "latency_ms": r["latency_ms"], "llm_calls": r["llm_calls"],
+                    "tokens": r["tokens"], "degraded": r["degraded"]} for r in reversed(use)],
+        "breaker_open": request.app.state.breaker.status(),
+        "targets": [t.name for t in getattr(request.app.state.reader, "targets", [])],
+        "demo_left_today": max(0, DEMO_DAILY_CAP - LIMITER.used),
+    }
+
+
+@app.post("/api/handover/{trace_id}")
+async def handover(request: Request, trace_id: str):
+    """One-click handover to a human advisor: cockpit state only (never calls the tools API)."""
+    try:
+        body = await request.json() if await request.body() else {}
+    except ValueError:
+        body = {}
+    on = bool(body.get("on", True)) if isinstance(body, dict) else True
+    note = str(body.get("note") or "") if isinstance(body, dict) else ""
+    out = request.app.state.store.set_handover(trace_id, on, note)
+    return out if out else JSONResponse({"error": "not found"}, status_code=404)
+
+
+@app.get("/api/results")
+async def results():
+    """The committed results.json (the landing's numbers), or 404 before the final run."""
+    p = Path(__file__).resolve().parents[2] / "results.json"
+    for f in (p, WEB / "results.json"):
+        if f.exists():
+            return json.loads(f.read_text())
+    return JSONResponse({"error": "no results.json yet"}, status_code=404)
+
+
+# ---- static pages: / (landing) and /app (cockpit) -----------------------------------------
+if (WEB / "assets").is_dir():
+    app.mount("/assets", StaticFiles(directory=WEB / "assets"), name="assets")
+
+
+@app.get("/app", include_in_schema=False)
+@app.get("/app/", include_in_schema=False)
+async def cockpit():
+    f = WEB / "app" / "index.html"
+    return FileResponse(f) if f.exists() else JSONResponse({"error": "cockpit not built"}, status_code=404)
+
+
+@app.get("/", include_in_schema=False)
+async def landing():
+    f = WEB / "index.html"
+    return FileResponse(f) if f.exists() else JSONResponse({"service": "desk agent", "process": "POST /process"})
+
+
+if (WEB / "app").is_dir():  # cockpit's own css/js; registered last so the /app routes above win
+    app.mount("/app", StaticFiles(directory=WEB / "app"), name="cockpit")

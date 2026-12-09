@@ -14,6 +14,8 @@ All runs use the mock tools at their defaults: 15% 503s, delays of 1–3 s, and 
 | 3 | m3_flashlite_c1_r3 | dev_40 | gemini-3.5-flash-lite | 0.961 | 0.982 | 1.000 | 1.000 | 1.0 | 2024 | 11922 | C1, repeat run; the gap from run 2 is run-to-run variance (mood and Sunday-slot calls flip). |
 | 4 | m3_c1_heldout_look1 | heldout_20 | gemini-3.5-flash-lite | 0.969 | 0.964 | 1.000 | 1.000 | 1.0 | 2046 | 16929 | **Held-out look 1 of 3.** Within 2 points of dev, so no sign of overfitting. Errors not read thread by thread. |
 | 5 | m3_c1_unlabelled_r1 | unlabelled (our labels) | gemini-3.5-flash-lite | 0.980 | 0.970 | 1.000 | 1.000 | 0.975 | 1982 | 14962 | One thread (D071) fell back to rules: see R1. |
+| 6 | m7_flashlite_unlabelled_r2 | unlabelled (our labels) | gemini-3.5-flash-lite | 0.931 | 0.939 | 1.000 | 1.000 | 1.0 | 2034 | 12605 | Final code. 3 points below run 5: see "Run-to-run spread" below. |
+| 7 | m7_flashlite_dev_r3 | dev_40 | gemini-3.5-flash-lite | 1.000 | 0.998 | 1.000 | 1.000 | 1.0 | 2025 | 9831 | Final code, repeat run. |
 
 ## Changes
 
@@ -115,3 +117,10 @@ An eval-only LLM cache (`LLM_CACHE_DIR`, never set in production) now makes repe
 A rule written for any one of these threads would be fitting dev, so none was added. Ideas that would reduce variance without fitting dev, not yet tried:
 - the provider's `seed` parameter, where Gemini honours it;
 - a second call only when the first is internally inconsistent (e.g. reschedule with "no new day" while a day word is present). This costs extra calls on a few threads.
+
+## Run-to-run spread on the final code (9 Dec, before UI work)
+- **Fallback chain:** Gemma dropped (39/40 timeouts in the bake-off; it only delayed the Groq fallback). The chain is now flash-lite → Groq gpt-oss-120b → rules. A live probe with a non-existent primary model: Groq served the ticket in 1.2 s, the ticket stayed valid, `degraded` false.
+- **Unlabelled set fell from 0.970 (run 5) to 0.939 (run 6).** To see whether the overnight hardening caused it, run 6's model outputs were replayed through the pre-hardening code (`db68e2a`, in a separate worktree): identical score, 0.939. The prompt is unchanged apart from neutralising forged delimiters. So the drop is the model's own run-to-run variance on this set, not our code. Individual unlabelled errors were not read, so the set stays a test set.
+- **Dev now spans 0.976 to 0.998 across three runs on the same code** (runs m4 r1, r2 and 7), while the untuned sets sit lower: held-out 0.964 (look 1), unlabelled 0.939 to 0.970. Dev was used for error analysis, so it is the optimistic estimate; **the held-out and unlabelled numbers are the better guess for the hidden set.**
+- A replay of run 7 reproduces it exactly (0.998), so post-model code is deterministic; all spread comes from the model call.
+
