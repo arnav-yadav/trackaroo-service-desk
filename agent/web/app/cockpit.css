@@ -482,3 +482,34 @@ body { font-size: 15px; }
 @media (max-width: 900px) { .listpane .tiles { flex-direction: row; overflow-x: auto; } .listpane .tile { width: auto; } }
 .listpane .tile { grid-template-rows: auto; padding: 4px 10px; min-height: 32px; }
 .listpane .tiles { padding: 8px 8px 6px; }
+
+/* compact filter chips in the sidebar; the summary sits above the conversation; brighter situation colours */
+:root, html[data-grade="light"] {
+  --call: #d1242f;   --call-soft: rgba(209, 36, 47, .11);
+  --reply: #c45500;  --reply-soft: rgba(240, 120, 20, .14);
+  --booked: #047a4c; --booked-soft: rgba(4, 160, 100, .12);
+  --lead: #1f5fe0;   --lead-soft: rgba(31, 95, 224, .11);
+}
+html[data-grade="dark"] {
+  --call: #ff6b6b;   --call-soft: rgba(255, 107, 107, .16);   --call-ink: #2a0606;
+  --reply: #ffa94d;  --reply-soft: rgba(255, 169, 77, .16);   --reply-ink: #2a1500;
+  --booked: #3ddc97; --booked-soft: rgba(61, 220, 151, .14);  --booked-ink: #022a1a;
+  --lead: #6ea8ff;   --lead-soft: rgba(110, 168, 255, .15);   --lead-ink: #06183a;
+}
+.shell { grid-template-rows: auto minmax(0, 1fr); }
+.right { display: flex; flex-direction: column; min-height: 0; min-width: 0; }
+.right .summary { flex: none; padding: 10px 22px; border-bottom: 1px solid var(--line); }
+.right .greet { font-size: 16px; }
+.right .detail { flex: 1; min-height: 0; }
+.listpane .tiles { flex-direction: row; flex-wrap: wrap; gap: 6px; padding: 10px 10px 8px; border-bottom: 0; }
+.listpane .tile { display: inline-flex; width: auto; gap: 6px; padding: 0 10px; min-height: 30px; border-radius: 999px; background: var(--cs); border: 1px solid transparent; }
+.listpane .tile .ico { width: 7px; height: 7px; }
+.listpane .tile .w { font-size: 13.5px; font-weight: 600; color: var(--c); }
+.listpane .tile .n { font-size: 13.5px; font-weight: 700; color: var(--c); }
+.listpane .tile[aria-pressed="true"] { background: var(--c); border-color: var(--c); }
+.listpane .tile[aria-pressed="true"] .w, .listpane .tile[aria-pressed="true"] .n { color: var(--ci); }
+.listpane .tile[aria-pressed="true"] .ico { background: var(--ci); }
+.listpane .tile--cross { margin: 0; border-style: dashed; border-color: var(--c); }
+.listpane .tile--cross::before { display: none; }
+.listpane .tile.zero { opacity: .55; }
+.listhead { padding-top: 2px; }

@@ -49,9 +49,6 @@
     <button class="btn btn--icon" id="helpbtn" type="button" aria-label="Help">?</button>
   </header>
 
-  <section class="summary" aria-label="Today">
-    <p class="greet" id="greet" aria-live="polite"></p>
-  </section>
 
   <main class="work" id="work" data-view="list">
     <section class="pane listpane" aria-label="Customers">
@@ -62,7 +59,10 @@
       </div>
       <ul class="list" id="list" aria-label="Customers"></ul>
     </section>
-    <section class="pane detail" id="detail" aria-label="Customer"></section>
+    <div class="right">
+      <section class="summary" aria-label="Today"><p class="greet" id="greet" aria-live="polite"></p></section>
+      <section class="pane detail" id="detail" aria-label="Customer"></section>
+    </div>
   </main>
 </div>
 
