@@ -172,8 +172,20 @@
   function pick(id) {
     renderDesk(show, id, { interactive: true });
     for (const b of $$(".tab")) b.setAttribute("aria-selected", String(b.dataset.sample === id));
-    closeTip();
+    closeTip(); placeSpots();
   }
+  /* each hotspot sits on the left edge of what it explains, measured, so it follows the desk's columns */
+  const SPOT_AT = [".desk__list .row.on", ".desk__focus .why", ".desk__focus .acts", ".desk__focus .ready"];
+  function placeSpots() {
+    const box = show.parentElement.getBoundingClientRect();
+    $$(".spot").forEach((s, i) => {
+      const t = $(SPOT_AT[i], show); if (!t) return;
+      const r = t.getBoundingClientRect(), x = i === 0 ? r.right + 2 : r.left - 18;
+      s.style.left = `${x - box.left}px`; s.style.top = `${r.top - box.top + Math.min(r.height / 2, 28)}px`;
+    });
+  }
+  addEventListener("resize", placeSpots);
+  document.fonts && document.fonts.ready.then(placeSpots);
   for (const b of $$(".tab")) b.addEventListener("click", () => pick(b.dataset.sample));
   pick("D021");
   const TIPS = [
@@ -188,9 +200,9 @@
     closeTip(); if (open) return;
     const [h, p] = TIPS[+s.dataset.spot];
     tip = el("div", { class: "tip", role: "note" }, el("b", { text: h }), p);
-    const left = parseFloat(s.style.left), top = parseFloat(s.style.top);
-    tip.style.left = left > 60 ? `calc(${left}% - 330px)` : `calc(${left}% + 24px)`;
-    tip.style.top = `calc(${top}% - 20px)`;
+    const left = parseFloat(s.style.left), top = parseFloat(s.style.top), wide = s.parentElement.clientWidth;
+    tip.style.left = `${left > wide / 2 ? left - 330 : left + 24}px`;
+    tip.style.top = `${top - 20}px`;
     s.parentElement.append(tip); s.setAttribute("aria-expanded", "true");
   });
   document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeTip(); });
