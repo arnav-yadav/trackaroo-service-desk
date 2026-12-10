@@ -691,80 +691,88 @@
   if (reduce || !("IntersectionObserver" in window)) fm.classList.add("is-in");
   else new IntersectionObserver((es, o) => { for (const e of es) if (e.isIntersecting) { fm.classList.add("is-in"); o.disconnect(); } }, { threshold: .25 }).observe(fm);
 
-  /* ---------- the service ruler: a thin mint tick ruler on the right edge (desktop, mouse). Where you are, the
-     ticks lean out in a gentle curve while you scroll; when you stop for a moment the ruler fades away. Section
-     starts are slightly longer ticks with their names on hover; click or drag to move through the page. ---------- */
+  /* ---------- the service ruler (desktop, mouse): our own build of the premotio-style ruler. 1px mint ticks on the
+     right edge; the stretch where you are (as tall as a scrollbar thumb would be) reaches full width and darker,
+     easing off in a cosine curve. Ticks grow in when you scroll and draw back in after a second of stillness;
+     hover keeps them out, drag moves the page. ---------- */
   if (matchMedia("(min-width: 1024px) and (pointer: fine)").matches) (() => {
-    const W = 14, GAP = 6, SIGMA = 46, IDLE = 1300;
-    const cv = el("canvas", { class: "ruler__cv", "aria-hidden": "true" });
-    const hit = el("div", { class: "ruler__hit", "aria-hidden": "true" });
-    const tip = el("div", { class: "ruler__tip", "aria-hidden": "true" });
-    document.body.append(cv, hit, tip);
+    const R = { pitch: 11, rest: .5, least: 88, ramp: 55, stays: 1000, grows: 300 };
+    const root = el("div", { class: "ruler", "aria-hidden": "true" });
+    const cv = el("canvas", { class: "ruler__cv" });
+    root.append(cv); document.body.append(root);
     document.documentElement.classList.add("has-ruler");
     const ctx = cv.getContext("2d");
-    let H = 0, dpr = 1, marks = [], pos = 0, amp = 0, lastY = scrollY, lastMove = 0, raf = 0, hoverY = null, drag = false, hideT;
-    const max = () => Math.max(1, document.documentElement.scrollHeight - innerHeight);
-    const label = (sec) => {
-      const e = sec.querySelector(".eyebrow");
-      if (sec.classList.contains("hero")) return "Top";
-      return (e ? e.textContent : (sec.querySelector("h2") || {}).textContent || "").replace(/\s+/g, " ").trim();
+    const clamp = (v) => Math.min(1, Math.max(0, v));
+    let W = 14, H = 0, dpr = 1, at = 0, tw = null, hideT = 0, raf = 0, over = false, drag = false, grab = 0;
+    const read = () => {
+      const L = window.__deskLenis, limit = L ? L.limit : document.documentElement.scrollHeight - innerHeight;
+      return { limit, y: L ? L.animatedScroll : scrollY };
     };
-    function measure() {
-      dpr = Math.min(2, devicePixelRatio || 1); H = innerHeight;
-      cv.width = W * dpr; cv.height = H * dpr; cv.style.height = H + "px";
-      const m = max();
-      marks = $$("main > section, main section.sec, .close").filter((x, i, a) => a.indexOf(x) === i)
-        .map((x) => ({ y: Math.min(1, Math.max(0, (x.getBoundingClientRect().top + scrollY - 70) / m)) * H, name: label(x) }))
-        .filter((k) => k.name).sort((a, b) => a.y - b.y);
+    const thumb = () => {
+      const { limit, y } = read();
+      if (limit <= 0) return null;
+      const len = Math.min(H, Math.max(R.least, H * innerHeight / (innerHeight + limit)));
+      return { len, mid: len / 2 + clamp(y / limit) * (H - len), limit };
+    };
+    const swell = (d, len) => { const r = Math.abs(d) - len / 2; return r <= 0 ? 1 : r >= R.ramp ? 0 : .5 + .5 * Math.cos(Math.PI * r / R.ramp); };
+    const mix = (a, b, t) => a.map((v, i) => Math.round(v + (b[i] - v) * t));
+    function size() {
+      dpr = devicePixelRatio || 1; W = root.clientWidth; H = innerHeight;
+      cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
     }
-    const dark = () => nav.classList.contains("is-dark");
-    function draw() {
+    function draw(now) {
       raf = 0;
-      const now = performance.now(), target = 3 + (scrollY / max()) * (H - 6), moving = now - lastMove < 260;
-      const awake = drag || hoverY !== null || now - lastMove < IDLE;
-      cv.classList.toggle("on", awake);
-      pos += (target - pos) * (reduce ? 1 : .25);
-      amp += ((moving || drag ? 1 : 0) - amp) * (reduce ? 1 : .14);
-      const rgb = dark() ? "117,219,182" : "0,135,98";
+      if (tw) {
+        const k = clamp((now - tw.t0) / R.grows), e = tw.to ? 1 - (1 - k) ** 3 : k ** 3;
+        at = tw.from + (tw.to - tw.from) * e; if (k >= 1) tw = null;
+      }
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, W, H);
-      ctx.lineWidth = 1;
-      const bump = (y) => Math.exp(-(((y - pos) / SIGMA) ** 2));
-      for (let y = 3; y < H; y += GAP) {
-        const b = bump(y), len = 3 + b * (2 + 5 * amp);
-        ctx.strokeStyle = `rgba(${rgb},${.32 + b * .45})`;
-        ctx.beginPath(); ctx.moveTo(W, y + .5); ctx.lineTo(W - len, y + .5); ctx.stroke();
+      const t = thumb();
+      if (t && at > 0) {
+        const night = nav.classList.contains("is-dark");
+        const lo = night ? [44, 74, 63] : [196, 228, 214], hi = night ? [117, 219, 182] : [0, 150, 108];
+        const n = Math.floor((H - 1) / R.pitch) + 1, first = (H - 1 - (n - 1) * R.pitch) / 2;
+        for (let i = 0; i < n; i++) {
+          const y = Math.round((first + i * R.pitch) * dpr) / dpr, sw = swell(y + .5 - t.mid, t.len);
+          const len = W * at * (R.rest + (1 - R.rest) * sw);
+          const c = mix(lo, hi, sw); ctx.fillStyle = `rgb(${c[0]},${c[1]},${c[2]})`;
+          ctx.fillRect(W - len, y, len, 1);
+        }
       }
-      for (const k of marks) {
-        const b = bump(k.y), near = hoverY !== null && Math.abs(hoverY - k.y) < 10, len = (near ? 11 : 6) + b * 4 * amp;
-        ctx.strokeStyle = `rgba(${rgb},${near ? 1 : .7 + b * .3})`;
-        ctx.beginPath(); ctx.moveTo(W, k.y + .5); ctx.lineTo(W - len, k.y + .5); ctx.stroke();
-      }
-      ctx.strokeStyle = `rgb(${rgb})`; ctx.lineWidth = 2;
-      ctx.beginPath(); ctx.moveTo(W, pos); ctx.lineTo(W - 11 - 2 * amp, pos); ctx.stroke();
-      if (Math.abs(target - pos) > .3 || amp > .01 || moving) raf = requestAnimationFrame(draw);
+      if (tw || at > 0) raf = requestAnimationFrame(draw);
     }
     const kick = () => { if (!raf) raf = requestAnimationFrame(draw); };
-    const wake = () => { lastMove = performance.now(); kick(); clearTimeout(hideT); hideT = setTimeout(kick, IDLE + 20); };
-    addEventListener("scroll", () => { if (scrollY !== lastY) wake(); lastY = scrollY; kick(); }, { passive: true });
-    const go = (y) => {
-      const top = Math.max(0, Math.min(1, y / H)) * max(), L = window.__deskLenis;
-      L ? L.scrollTo(top, { immediate: drag }) : scrollTo({ top, behavior: drag || reduce ? "auto" : "smooth" });
-    };
-    const showTip = (y) => {
-      const k = marks.find((m) => Math.abs(m.y - y) < 12);
-      hoverY = y;
-      if (k) { tip.textContent = k.name; tip.style.top = k.y + "px"; tip.classList.add("on"); } else tip.classList.remove("on");
+    const tweenTo = (to) => {
+      if ((tw ? tw.to : at) === to) return;
+      if (reduce) { at = to; tw = null; } else tw = { from: at, to, t0: performance.now() };
       kick();
     };
-    hit.addEventListener("pointermove", (e) => { showTip(e.clientY); if (drag) go(e.clientY); });
-    hit.addEventListener("pointerleave", () => { if (!drag) { hoverY = null; tip.classList.remove("on"); wake(); } });
-    hit.addEventListener("pointerdown", (e) => { drag = true; hit.setPointerCapture(e.pointerId); document.documentElement.classList.add("ruler-grab"); const k = marks.find((m) => Math.abs(m.y - e.clientY) < 12); go(k ? k.y : e.clientY); lastMove = performance.now(); kick(); });
-    const end = () => { drag = false; document.documentElement.classList.remove("ruler-grab"); wake(); };
-    hit.addEventListener("pointerup", end); hit.addEventListener("pointercancel", end);
-    let rz; addEventListener("resize", () => { clearTimeout(rz); rz = setTimeout(() => { measure(); kick(); }, 120); });
-    window.ScrollTrigger && window.ScrollTrigger.addEventListener("refresh", () => { measure(); kick(); });
-    document.fonts && document.fonts.ready.then(() => { measure(); kick(); });
-    measure(); pos = 3 + (scrollY / max()) * (H - 6); kick();
+    const sleep = () => { hideT = 0; if (!over && !drag) tweenTo(0); };
+    const show = () => { tweenTo(1); clearTimeout(hideT); hideT = setTimeout(sleep, R.stays); kick(); };
+    const goTo = (clientY) => {
+      const t = thumb(); if (!t) return;
+      const top = clamp((clientY - grab - t.len / 2) / (H - t.len)) * t.limit, L = window.__deskLenis;
+      L ? L.scrollTo(top, { immediate: true }) : scrollTo(0, top);
+    };
+    const move = (e) => { if (e.buttons === 0) return up(); goTo(e.clientY); };
+    const up = () => {
+      if (!drag) return; drag = false; document.documentElement.classList.remove("ruler-grab");
+      removeEventListener("pointermove", move); removeEventListener("pointerup", up); removeEventListener("pointercancel", up); removeEventListener("blur", up);
+      show();
+    };
+    root.addEventListener("pointerdown", (e) => {
+      const t = thumb(); if (e.button !== 0 || !t) return;
+      e.preventDefault();
+      grab = Math.abs(e.clientY - t.mid) <= t.len / 2 ? e.clientY - t.mid : 0;
+      drag = true; document.documentElement.classList.add("ruler-grab");
+      addEventListener("pointermove", move); addEventListener("pointerup", up); addEventListener("pointercancel", up); addEventListener("blur", up);
+      show(); goTo(e.clientY);
+    });
+    root.addEventListener("pointerenter", () => { over = true; show(); });
+    root.addEventListener("pointerleave", () => { over = false; show(); });
+    addEventListener("scroll", show, { passive: true });
+    let rz; addEventListener("resize", () => { clearTimeout(rz); rz = setTimeout(() => { size(); kick(); }, 120); });
+    size();
   })();
 
   const gsap = window.gsap, ST = window.ScrollTrigger;

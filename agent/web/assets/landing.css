@@ -770,14 +770,9 @@ h1.split .w { transition-delay: calc(150ms + var(--wi) * 70ms); }
   .dcard[data-pos="past"]::after { content: none; }
 }
 
-/* ---------- the service ruler (desktop, mouse): thin mint ticks on the right edge, shown while you scroll ---------- */
+/* ---------- the service ruler (desktop, mouse): 1px mint ticks on the right edge, out while you scroll ---------- */
 html.has-ruler { scrollbar-width: none; }
 html.has-ruler::-webkit-scrollbar, html.has-ruler body::-webkit-scrollbar { width: 0; height: 0; display: none; }
-.ruler__cv { position: fixed; top: 0; right: 0; width: .875rem; z-index: 90; pointer-events: none; opacity: 0; transition: opacity .5s var(--ease); }
-.ruler__cv.on { opacity: 1; transition-duration: .18s; }
-.ruler__hit { position: fixed; top: 0; bottom: 0; right: 0; width: .875rem; z-index: 91; cursor: pointer; touch-action: none; }
+.ruler { position: fixed; top: 0; bottom: 0; right: 0; width: .875rem; z-index: 90; cursor: pointer; touch-action: none; user-select: none; }
+.ruler__cv { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 html.ruler-grab, html.ruler-grab * { cursor: grabbing !important; user-select: none; }
-.ruler__tip { position: fixed; right: 22px; z-index: 92; translate: 0 -50%; padding: 5px 9px; border-radius: 999px; background: var(--ink); color: var(--paper);
-  font: 500 11px/1 var(--mono); letter-spacing: .05em; white-space: nowrap; pointer-events: none; opacity: 0; transform: translateX(6px); transition: opacity .18s, transform .18s var(--ease); }
-.ruler__tip.on { opacity: 1; transform: none; }
-@media (prefers-reduced-motion: reduce) { .ruler__cv, .ruler__tip { transition: none; } }
