@@ -1,14 +1,14 @@
 # Trackaroo Desk: a service desk agent for car dealerships
 
+<img src="docs/demo.gif" align="right" width="240" alt="One customer in the cockpit: the time they asked for is full, a ready reply in Hinglish types out, and the advisor copies it.">
+
 `POST /process` takes one customer thread (WhatsApp or SMS, including voice-note transcripts and forwarded messages, in English, Hinglish or Hindi) and returns one service ticket. Along the way it identifies the customer and car, books the slot they asked for, flags escalations, sales leads and prompt injection, and files exactly one ticket with the dealer's tool server. The same service hosts an advisor cockpit at `/app` and a landing page at `/`.
 
 - **Live demo:** https://arnav-yadav-trackaroo-desk.hf.space (landing page at `/`, cockpit at `/app`, the agent at `POST /process`). It runs on a Hugging Face Space that sleeps after an hour without visitors, so the first request after a quiet spell can take about a minute while it wakes up.
 - **The brief:** [BRIEF.md](BRIEF.md). The starter kit's README is now [docs/STARTER_KIT.md](docs/STARTER_KIT.md).
 - **Why it is built this way:** [DECISIONS.md](DECISIONS.md), one page. The full experiment log is [docs/EXPERIMENTS.md](docs/EXPERIMENTS.md), and the threat model is [docs/SECURITY.md](docs/SECURITY.md).
 
-<p><img src="docs/demo.gif" width="377" alt="The cockpit's panel for one customer: the time they asked for is full, a ready reply in Hinglish types out, and the advisor copies it."></p>
-
-One customer in the cockpit: what they need, and the reply ready to paste.
+<br clear="right">
 
 ## Results
 The headline numbers are in [results.json](results.json). They come from the **20 held-out threads**, which we set aside before any tuning. They are taken from the **worse of two final runs** on all 60 threads, scored by the kit's unmodified `score.py --tools`. Both runs made live model calls (0 cached answers), used `gemini-3.5-flash-lite` and ran the mock tools at their default 15% failure rate.
