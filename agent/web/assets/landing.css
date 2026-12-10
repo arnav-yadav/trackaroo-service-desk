@@ -785,3 +785,6 @@ h1.split .w { transition-delay: calc(150ms + var(--wi) * 70ms); }
   .tag--hero { left: 76%; width: 46%; }
 }
 .tag--hero.is-wait .tag__h span { visibility: hidden; }
+/* the hidden range is for the keyboard; the pointer drives the pane itself, so the line sits exactly under it */
+.wipe__range { pointer-events: none; }
+.wipe { user-select: none; -webkit-user-select: none; }

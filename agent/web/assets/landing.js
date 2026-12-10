@@ -448,18 +448,33 @@
     el("div", { class: "paper__h", text: "Service register" }),
     ...LINES.map(([a, cls, shout, cut, after]) => el("p", { class: `hand${cls ? " hand--" + cls : ""}` }, a, cut ? el("s", { text: cut }) : null, after || null, shout ? el("b", { text: " " + shout }) : null)),
     el("div", { class: "sticky", text: "WhatsApp: 23 unread. 4 missed calls!" })));
+  /* before/after: the line follows the pointer exactly (hover or drag, mouse or touch), eased a little so it
+     glides; any touch of the pane stops the one-time sweep; the hidden range is for the keyboard only */
   const wipe = $("#wipe"), range = $("#wipe-range");
-  const setX = (v) => { wipe.style.setProperty("--x", `${v}%`); range.value = String(Math.round(v)); };
-  setX(56);
-  range.addEventListener("input", () => setX(+range.value));
-  wipe.addEventListener("pointermove", (e) => { if (e.pointerType !== "mouse") return; const r = wipe.getBoundingClientRect(); setX(Math.max(0, Math.min(100, (e.clientX - r.left) / r.width * 100))); });
+  let wx = 56, wTarget = 56, wRaf = 0, wTouched = false, wDrag = false;
+  const paint = (v) => { wipe.style.setProperty("--x", `${v}%`); range.value = String(Math.round(v)); };
+  const glide = () => {
+    wx += (wTarget - wx) * (reduce ? 1 : .32);
+    if (Math.abs(wTarget - wx) < .05) wx = wTarget;
+    paint(wx); wRaf = wx === wTarget ? 0 : requestAnimationFrame(glide);
+  };
+  const aim = (v) => { wTarget = Math.max(0, Math.min(100, v)); if (!wRaf) wRaf = requestAnimationFrame(glide); };
+  const fromPointer = (e) => { const r = wipe.getBoundingClientRect(); return (e.clientX - r.left) / r.width * 100; };
+  paint(56);
+  range.addEventListener("input", () => { wTouched = true; aim(+range.value); });
+  wipe.addEventListener("pointerenter", () => { wTouched = true; });
+  wipe.addEventListener("pointerdown", (e) => { wTouched = true; wDrag = true; wipe.setPointerCapture(e.pointerId); aim(fromPointer(e)); });
+  wipe.addEventListener("pointermove", (e) => { if (e.pointerType === "mouse" || wDrag) { wTouched = true; aim(fromPointer(e)); } });
+  const stopDrag = () => { wDrag = false; };
+  wipe.addEventListener("pointerup", stopDrag); wipe.addEventListener("pointercancel", stopDrag);
   if (!reduce) visible(wipe, (v) => {
-    if (!v || wipe._swept) return; wipe._swept = true;
+    if (!v || wipe._swept || wTouched) return; wipe._swept = true;
     const keys = [[0, 92], [900, 22], [1700, 56]], t0 = performance.now();
     const tick = (now) => {
+      if (wTouched) return;
       const t = now - t0; let i = 0; while (i < keys.length - 2 && t > keys[i + 1][0]) i++;
       const [a, va] = keys[i], [b, vb] = keys[i + 1], k = Math.min(1, (t - a) / (b - a)), e = k * k * (3 - 2 * k);
-      setX(va + (vb - va) * e); if (t < keys.at(-1)[0]) requestAnimationFrame(tick);
+      wx = wTarget = va + (vb - va) * e; paint(wx); if (t < keys.at(-1)[0]) requestAnimationFrame(tick);
     };
     requestAnimationFrame(tick);
   });
