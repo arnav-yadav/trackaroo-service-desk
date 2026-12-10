@@ -75,6 +75,6 @@ pytest -q                                           # 171 tests
 | `ai-logs/` | Exported AI-assistant sessions |
 
 ## Honesty notes
-- The landing page shows only real threads and the agent's real tickets from the scored run. Its numbers are copied from `results.json` by a script that rounds down.
+- The landing page shows only real threads and the agent's real tickets from the scored run. Its numbers are copied from `results.json` by a script that rounds against us: accuracy down, latency and tokens up.
 - The cockpit's starter data comes from an earlier run on the 9 Dec code (`eval/runs/m9_seed_source`), before the round-2 fixes. That run is not reported anywhere.
 - Built for the Trackaroo AI engineering take-home. This is not an official Trackaroo product.
