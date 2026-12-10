@@ -336,74 +336,65 @@
     };
   }
 
-  /* hero: a live demo. A real practice thread types into the phone card on the left, the words the desk acts on
-     light up, the phone is read once, and the ticket on the right fills in from it. Four threads, in a loop. */
-  const heroTag = $("#hero-tag"), HERO = ["D004", "D021", "D014", "D047"];
-  const phone = el("div", { class: "demo-phone", "aria-hidden": "true" },
-    el("div", { class: "demo-phone__h" }, el("i", { class: "ch" }), el("b", { class: "demo-phone__ch", text: "WhatsApp" }), el("span", { class: "demo-phone__id" })),
-    el("div", { class: "demo-phone__body" }), el("span", { class: "demo-phone__scan" }));
-  $("#hero-conv").append(phone);
-  const pBody = $(".demo-phone__body", phone);
-  const carWord = (x) => (x.ticket.vehicle && x.ticket.vehicle.model ? x.ticket.vehicle.model.split(" ").pop() : null);
-  const lastThree = (x) => x.messages.slice(-3);
-  const bubbleOf = (m, x, marked) => el("div", { class: `dm dm--${m.sender}${m.type === "forwarded" ? " dm--fwd" : ""}` },
-    el("span", { class: "dm__t", lang: isHindi(m.text) ? "hi" : null }, marked ? words(m.text || "", x.ticket, m.sender === "customer" ? carWord(x) : null) : ""));
-  function phoneHead(x) {
-    const ch = (x.messages.find((m) => m.sender === "customer") || {}).channel || "whatsapp";
-    $(".demo-phone__ch", phone).textContent = CHAN[ch] || "WhatsApp";
-    $(".ch", phone).className = `ch ch--${ch}`;
-    $(".demo-phone__id", phone).textContent = x.id;
-  }
-  function stillDemo(x) { phoneHead(x); pBody.replaceChildren(...lastThree(x).map((m) => bubbleOf(m, x, true))); phone.classList.add("is-read"); tagFill(heroTag, x); }
-
-  let heroAt = 0, demoT = [], heroPaused = false, heroSeen = true;
-  const later = (f, ms) => demoT.push(setTimeout(f, ms));
-  function playDemo() {
-    demoT.forEach(clearTimeout); demoT = [];
-    if (heroPaused || !heroSeen) return;
-    const x = D.samples[HERO[heroAt % HERO.length]];
-    phoneHead(x); pBody.replaceChildren(); phone.classList.remove("is-read", "is-scan");
-    heroTag.classList.add("is-wait");
-    let at = 250;
-    for (const m of lastThree(x)) {
-      const full = m.text || "", n = bubbleOf(m, x, false), t = $(".dm__t", n);
-      later(() => { pBody.append(n); n.classList.add("typing"); }, at);
-      at += 380;
-      const per = Math.max(14, Math.min(34, 1600 / Math.max(1, full.length))), steps = Math.ceil(full.length / 2);
-      for (let i = 1; i <= steps; i++) later(() => { n.classList.remove("typing"); t.textContent = full.slice(0, i * 2); }, at + i * per * 2);
-      at += full.length * per + 260;
-    }
-    later(() => { for (const [k, m] of lastThree(x).entries()) { const t = $$(".dm__t", pBody)[k]; if (t) t.replaceChildren(words(m.text || "", x.ticket, m.sender === "customer" ? carWord(x) : null)); } phone.classList.add("is-scan"); }, at);
-    at += 750;
-    later(() => {
-      phone.classList.add("is-read"); heroTag.classList.remove("is-wait"); tagFill(heroTag, x);
-      heroTag.classList.remove("hit"); void heroTag.offsetWidth; heroTag.classList.add("hit"); hero.ripple();
-    }, at);
-    at += 3400;
-    later(() => { heroAt++; playDemo(); }, at);
-  }
-
+  /* hero: real messages ride in along the lines; the tag turns into each one's ticket */
+  const heroTag = $("#hero-tag"), HERO = ["D021", "D003", "D014", "D018", "D047", "D004"];
+  let heroAt = 0;
+  tagFill(heroTag, D.samples[HERO[0]]);
+  const snip = (s, n = 54) => { s = s.replace(/\s+/g, " ").trim(); return s.length <= n ? s : s.slice(0, n).replace(/\s+\S*$/, "") + "…"; };
+  const chipsBox = $("#hero-conv .conv__chips");
+  let chip = null, nextChip = 500;
   const hero = converge($("#hero-conv"), {
     ink: "#4b5a54", lit: "#00a37a", litShare: .3, pulseEvery: 170, hole: 40, seed: 11, grid: { gap: 14, ink: "#33413b" },
     count: (w) => (w < 520 ? 22 : 40), arc: [-Math.PI, Math.PI],
+    onLayout(spokes, C) {
+      /* where lines begin: the three channels the desk reads */
+      for (const b of $$(".src", chipsBox)) b.remove();
+      const far = spokes.filter((s) => Math.hypot(s.in.x - C.x, s.in.y - C.y) > 200);
+      const kinds = ["whatsapp", "sms"], n = Math.min(9, far.length);
+      for (let i = 0; i < n; i++) {
+        const s = far[Math.floor(i * far.length / n)], k = kinds[i % 3];
+        const u = 1 - (Math.hypot(s.in.x - C.x, s.in.y - C.y) - 18) / s.len, w = 1 - u;
+        const q = { x: w * w * s.a.x + 2 * w * u * s.c.x + u * u * C.x, y: w * w * s.a.y + 2 * w * u * s.c.y + u * u * C.y };
+        chipsBox.append(el("span", { class: `src src--${k}`, style: `left:${q.x}px;top:${q.y}px;--i:${i}` }, svg(k === "email" ? "mail" : k === "sms" ? "sms" : "reply")));
+      }
+    },
     center(w, h, root) {
       const r = heroTag.getBoundingClientRect(), b = root.getBoundingClientRect();
       return { x: r.left - b.left + r.width / 2, y: r.top - b.top + r.height / 2 };
     },
+    onFrame(now, dt) {
+      nextChip -= dt;
+      if (!chip && nextChip <= 0) {
+        const id = HERO[(heroAt + 1) % HERO.length], x = D.samples[id];
+        const m = x.messages.filter((q) => q.sender === "customer").sort((a, b) => b.text.length - a.text.length)[0];
+        const far = (s) => Math.hypot(s.in.x - hero.center.x, s.in.y - hero.center.y);
+        const ok = hero.spokes.filter((s) => far(s) > 230 && s !== (chip && chip.s));
+        const s = ok[Math.floor(Math.random() * ok.length)] || hero.spokes[0];
+        const n = el("div", { class: "chip-msg" }, el("small", {}, el("i", { class: `ch ch--${m.channel}` }), m.type === "forwarded" ? "Forwarded" : CHAN[m.channel] || "WhatsApp"), el("span", { lang: isHindi(m.text) ? "hi" : null, text: snip(m.text) }));
+        chipsBox.append(n);
+        const t0 = Math.max(0, 1 - (far(s) - 70) / s.len);
+        chip = { n, s, t: t0, t0, id, w: n.offsetWidth, h: n.offsetHeight, age: 0 };
+      }
+      if (chip) {
+        chip.age += dt;
+        const k = Math.min(1, Math.max(0, (chip.age - 1000) / 2100)), e = k * k * (3 - 2 * k);
+        const t = chip.t0 + (1 - chip.t0) * e, p = hero.bez(chip.s, t);
+        const sc = 1 - .55 * e, fade = chip.age < 300 ? chip.age / 300 : 1 - Math.max(0, (e - .75) / .25);
+        const bw = chipsBox.clientWidth, bh = chipsBox.clientHeight;
+        const cx = Math.max(8, Math.min(bw - chip.w - 8, p.x - chip.w / 2)), cy = Math.max(8, Math.min(bh - chip.h - 8, p.y - chip.h / 2));
+        chip.n.style.transform = `translate(${cx}px, ${cy}px) scale(${sc})`;
+        chip.n.style.opacity = fade;
+        if (k >= 1) {
+          chip.n.remove(); heroAt = HERO.indexOf(chip.id); tagFill(heroTag, D.samples[chip.id]);
+          heroTag.classList.remove("hit"); void heroTag.offsetWidth; heroTag.classList.add("hit");
+          hero.ripple(); chip = null; nextChip = 1900;
+        }
+      }
+    },
   });
-  if (reduce) stillDemo(D.samples[HERO[0]]);
-  else {
-    tagFill(heroTag, D.samples[HERO[0]]);
-    visible($("#hero-conv"), (v) => { const was = heroSeen; heroSeen = v; if (v && !was) playDemo(); if (!v) { demoT.forEach(clearTimeout); demoT = []; } });
-    playDemo();
-  }
   const heroPause = el("button", { class: "conv__pause", type: "button", "aria-pressed": "false", "aria-label": "Pause the animation" }, svg("pause"));
   $("#hero-conv").append(heroPause);
-  heroPause.addEventListener("click", () => {
-    const p = !heroPaused; heroPaused = p; hero.pause(p);
-    if (p) { demoT.forEach(clearTimeout); demoT = []; stillDemo(D.samples[HERO[heroAt % HERO.length]]); } else playDemo();
-    heroPause.setAttribute("aria-pressed", String(p)); heroPause.replaceChildren(svg(p ? "play" : "pause")); heroPause.setAttribute("aria-label", p ? "Play the animation" : "Pause the animation");
-  });
+  heroPause.addEventListener("click", () => { const p = !hero.paused; hero.pause(p); heroPause.setAttribute("aria-pressed", String(p)); heroPause.replaceChildren(svg(p ? "play" : "pause")); heroPause.setAttribute("aria-label", p ? "Play the animation" : "Pause the animation"); });
 
   /* ---------- the inbox: the customers' own lines, in three slow columns ---------- */
   const LANGN = { hl: "Hinglish", en: "English", hi: "हिंदी" };
