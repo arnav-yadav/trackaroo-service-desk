@@ -510,7 +510,7 @@
   }
   qs.forEach((b) => b.addEventListener("click", () => pick(b.dataset.sample)));
   let sx = null;
-  deck.addEventListener("pointerdown", (e) => { if (e.pointerType !== "mouse") sx = e.clientX; });
+  deck.addEventListener("pointerdown", (e) => { if (e.pointerType !== "mouse" && matchMedia("(min-width: 1024px)").matches) sx = e.clientX; });   /* swipe only with the horizontal queue */
   deck.addEventListener("pointerup", (e) => {
     if (sx === null) return; const dx = e.clientX - sx; sx = null;
     if (Math.abs(dx) > 40) pick(DIDS[Math.max(0, Math.min(DIDS.length - 1, deskNow + (dx < 0 ? 1 : -1)))]);

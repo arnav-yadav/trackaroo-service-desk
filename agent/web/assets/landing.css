@@ -746,3 +746,26 @@ h1.split .w { transition-delay: calc(150ms + var(--wi) * 70ms); }
 /* the hidden range is for the keyboard; the pointer drives the pane itself, so the line sits exactly under it */
 .wipe__range { pointer-events: none; }
 .wipe { user-select: none; -webkit-user-select: none; }
+
+/* § 03 below 1024px: back to the original vertical layout (the horizontal queue is for wide screens only) */
+@media (max-width: 1023px) {
+  .prod__side { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; align-items: start; }
+  .prod__open { grid-column: auto; grid-row: auto; justify-self: start; }
+  .queue { grid-template-columns: minmax(0, 1fr); gap: 2px; margin: 10px 0 4px; overflow: visible; scroll-snap-type: none; padding-bottom: 0; }
+  .queue li { scroll-snap-align: none; }
+  .queue li:not(:last-child)::after { left: 19px; right: auto; top: 40px; bottom: -12px; width: 2px; height: auto; }
+  .q { flex-direction: row; gap: 14px; padding: 10px 14px 10px 5px; }
+  .q b { font-size: 19px; padding-top: 3px; }
+  .q small { display: block; max-height: 0; opacity: 0; margin-top: 0; font-size: 15.5px; }
+  .q[aria-selected="true"] { background: var(--c-soft); }
+  .q[aria-selected="true"] small { max-height: 4.6em; opacity: 1; margin-top: 4px; }
+  .q[aria-selected="true"] > span { margin: 0; padding: 0; background: none; }
+  .deck { padding-bottom: 46px; }
+  .dcard { width: auto; justify-self: stretch; transform-origin: 50% 100%; }
+  .dcard[data-pos="1"] { transform: translateY(20px) scale(.95); background: color-mix(in srgb, var(--c) 9%, #fff); opacity: 1; }
+  .dcard[data-pos="2"] { transform: translateY(40px) scale(.9); background: color-mix(in srgb, var(--c) 7%, #fff); opacity: 1; }
+  .dcard[data-pos="3"] { transform: translateY(40px) scale(.9); opacity: 0; }
+  .dcard[data-pos="past"], .dcard[data-pos="gone"] { transform: translateY(-56px) scale(1.03); opacity: 0; }
+  .dcard:not([data-pos="0"]) > * { opacity: 0; }
+  .dcard[data-pos="past"]::after { content: none; }
+}
