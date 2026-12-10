@@ -186,6 +186,12 @@
       title: s === "lead" ? t("tileAlso") : null,
       onclick: () => setFilter(S.filter === s ? "open" : s),
     }, el("span", { class: "ico" }, svg(ICON[s], 20, 1.9)), el("span", { class: "n", text: c[s] }), el("span", { class: "w", text: t("sit_" + s) }))));
+    // the big count tiles: the morning at a glance; each one filters the list like its chip
+    put($("#stats"), ["call", "reply", "booked", "lead"].map(s => el("button", {
+      type: "button", class: `stat s-${s}` + (c[s] ? "" : " zero"), "aria-pressed": String(S.filter === s),
+      onclick: () => setFilter(S.filter === s ? "open" : s),
+    }, el("span", { class: "n", text: c[s] }), el("span", { class: "w" }, svg(ICON[s], 14, 2.2), t("sit_" + s)),
+      el("span", { class: "bar", "aria-hidden": "true" }, el("i", { style: `width:${open ? Math.round(100 * c[s] / open) : 0}%` })))));
   }
   function setFilter(f) { S.filter = f; renderSummary(); renderList(); }
 
