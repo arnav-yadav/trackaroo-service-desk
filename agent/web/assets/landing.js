@@ -487,13 +487,19 @@
     if (k < 0 || k === deskNow) return;
     deskNow = k;
     cards.forEach((c, i) => {
-      c.dataset.pos = i < k ? "past" : String(Math.min(i - k, 3));
+      c.dataset.pos = i < k - 1 ? "gone" : i < k ? "past" : String(Math.min(i - k, 3));
       c.style.zIndex = String(10 - Math.abs(i - k));
       c.toggleAttribute("inert", i !== k);
     });
     qs.forEach((b, i) => { b.setAttribute("aria-selected", String(i === k)); b.classList.toggle("done", i < k); });
   }
   qs.forEach((b) => b.addEventListener("click", () => pick(b.dataset.sample)));
+  let sx = null;
+  deck.addEventListener("pointerdown", (e) => { if (e.pointerType !== "mouse") sx = e.clientX; });
+  deck.addEventListener("pointerup", (e) => {
+    if (sx === null) return; const dx = e.clientX - sx; sx = null;
+    if (Math.abs(dx) > 40) pick(DIDS[Math.max(0, Math.min(DIDS.length - 1, deskNow + (dx < 0 ? 1 : -1)))]);
+  });
   pick(DIDS[0]);
 
   /* ---------- wires: dotted SVG lines between two boxes, recomputed on resize ---------- */
@@ -690,11 +696,11 @@
   /* pins are made in page order, so each one's start counts the space the earlier one adds.
      The whole section holds under the nav (never half cut), and each step costs a short scroll. */
   const STEP = 190;
-  const holdSection = (sel, steps, at) => {
+  const holdSection = (sel, steps, at, step = STEP) => {
     const sec = $(sel);
     return ST.create({
       trigger: sec, start: () => (sec.offsetHeight > innerHeight - 68 ? "bottom bottom" : "top top+=68"),
-      end: () => `+=${STEP * (steps - 1) + 120}`, pin: true, scrub: true, anticipatePin: 1,
+      end: () => `+=${step * (steps - 1) + 160}`, pin: true, scrub: true, anticipatePin: 1,
       onUpdate: (self) => at(Math.min(steps - 1, Math.floor(self.progress * steps * .999))),
     });
   };
@@ -711,7 +717,7 @@
   };
   mm.add("(min-width: 1024px)", () => {
     const pins = [
-      holdSection("#product", DIDS.length, (i) => pick(DIDS[i])),
+      holdSection("#product", DIDS.length, (i) => pick(DIDS[i]), 320),
       holdSection("#languages", LIDS.length, (i) => showLang(LIDS[i])),
       (storyAt(0), holdStory()),
     ];
