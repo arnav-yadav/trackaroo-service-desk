@@ -629,12 +629,7 @@ html[data-grade="dark"] { --dot: rgba(244, 241, 237, .09); }
 
 /* ---------- One filter, at the top (design-elevate, round 2) ---------- */
 /* desktop: the big tiles are the filter, so the sidebar keeps only search and the list; phones keep the chips */
-@media (min-width: 901px) { .listpane .tiles { display: none; } .listhead { padding-top: 14px; } }
-@media (max-width: 900px) { .views-alt { display: none; } }
 .showing { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; }
-.views-alt { display: inline-flex; gap: 12px; }
-.linkbtn { border: 0; background: none; padding: 2px 0; font: inherit; font-weight: 600; color: var(--brand); cursor: pointer; text-decoration: underline; text-decoration-color: transparent; text-underline-offset: 3px; transition: text-decoration-color .18s; }
-.linkbtn:hover { text-decoration-color: currentColor; }
 
 /* the greeting in two lines: the day small, the instruction large; the tiles take the rest of the row */
 .summary { padding: 10px 18px; gap: 20px; flex-wrap: nowrap; }
@@ -649,4 +644,34 @@ html[data-grade="dark"] { --dot: rgba(244, 241, 237, .09); }
 @media (max-width: 1320px) { .summary { flex-wrap: wrap; gap: 8px; } .greet { flex-basis: 100%; } .stat .n { font-size: 22px; } }
 
 /* "Next" sits in the pinned action bar: always in reach, never a scroll away */
-.focus > .actions .next-link { align-self: flex-end; min-height: 34px; padding: 0 10px; font-size: 14px; font-weight: 600; gap: 6px; }
+
+/* ---------- Round 3: chips without numbers, a two-font greeting, a Next that says who ---------- */
+/* desktop: the chips filter, the big tiles count; phones (no tiles) keep the numbers on the chips */
+@media (min-width: 901px) { .listpane .tile .n { display: none; } .listpane .tile { gap: 7px; } }
+
+/* "Good morning" in the landing page's serif, the date small beside it, the instruction on one line under */
+.greet { flex: 0 1 460px; display: grid; gap: 3px; }
+.greet .hi { display: flex; align-items: baseline; gap: 12px; color: var(--ink); }
+.greet .hello { font: 400 34px/1 "Instrument Serif", "IBM Plex Sans Devanagari", Georgia, serif; letter-spacing: -.015em; white-space: nowrap; }
+html[lang="hi"] .greet .hello { font: 600 26px/1.1 "IBM Plex Sans Devanagari", var(--sans, sans-serif); }
+.greet .day { font: 500 11.5px/1 "IBM Plex Mono", ui-monospace, monospace; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.greet .do { font-size: 15px; font-weight: 600; color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.greet .hello .w { display: inline-block; white-space: pre; }
+.blur-in .hello .w { animation: blurIn .7s cubic-bezier(.2,.7,.2,1) both; animation-delay: calc(var(--i) * 120ms); }
+@keyframes blurIn { from { opacity: 0; filter: blur(10px); transform: translateY(6px); } to { opacity: 1; filter: none; transform: none; } }
+@media (max-width: 1320px) { .greet .hello { font-size: 30px; } }
+
+/* Next: a full button that previews the next customer */
+.next-btn { width: 100%; min-height: 46px; justify-content: flex-start; gap: 8px; padding: 0 14px; position: relative; overflow: hidden;
+  border: 1.5px solid color-mix(in srgb, var(--brand) 55%, var(--line)) !important; background: color-mix(in srgb, var(--brand) 7%, var(--raise)) !important; color: var(--ink); font-size: 15px; }
+.next-btn .lbl { color: var(--muted); font-weight: 600; }
+.next-btn b { font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.next-btn .dot { width: 8px; height: 8px; border-radius: 50%; flex: none; background: var(--c, var(--done)); margin-left: 4px; }
+.next-btn .dot.s-call { --c: var(--call); } .next-btn .dot.s-reply { --c: var(--reply); } .next-btn .dot.s-booked { --c: var(--booked); } .next-btn .dot.s-lead { --c: var(--lead); }
+.next-btn .sit { color: var(--muted); font-size: 13.5px; font-weight: 600; white-space: nowrap; }
+.next-btn .arr { margin-left: auto; display: inline-flex; color: var(--brand); transition: transform .2s cubic-bezier(.2,.7,.2,1); }
+.next-btn:hover { background: color-mix(in srgb, var(--brand) 13%, var(--raise)) !important; border-color: var(--brand) !important; }
+.next-btn:hover .arr { transform: translateX(4px); }
+.next-btn.shine::after { content: ""; position: absolute; inset: 0; background: linear-gradient(105deg, transparent 30%, color-mix(in srgb, var(--brand) 28%, transparent) 50%, transparent 70%); transform: translateX(-110%); animation: nextShine 1.1s .35s cubic-bezier(.2,.7,.2,1) both; pointer-events: none; }
+@keyframes nextShine { to { transform: translateX(110%); } }
+@media (prefers-reduced-motion: reduce) { .blur-in .hello .w, .next-btn.shine::after { animation: none; } .next-btn .arr { transition: none; } }
