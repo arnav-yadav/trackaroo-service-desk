@@ -439,18 +439,33 @@
     el("div", { class: "paper__h", text: "Service register" }),
     ...LINES.map(([a, cls, shout, cut, after]) => el("p", { class: `hand${cls ? " hand--" + cls : ""}` }, a, cut ? el("s", { text: cut }) : null, after || null, shout ? el("b", { text: " " + shout }) : null)),
     el("div", { class: "sticky", text: "WhatsApp: 23 unread. 4 missed calls!" })));
+  /* before/after: the line follows the pointer exactly (hover or drag, mouse or touch), eased a little so it
+     glides; any touch of the pane stops the one-time sweep; the hidden range is for the keyboard only */
   const wipe = $("#wipe"), range = $("#wipe-range");
-  const setX = (v) => { wipe.style.setProperty("--x", `${v}%`); range.value = String(Math.round(v)); };
-  setX(56);
-  range.addEventListener("input", () => setX(+range.value));
-  wipe.addEventListener("pointermove", (e) => { if (e.pointerType !== "mouse") return; const r = wipe.getBoundingClientRect(); setX(Math.max(0, Math.min(100, (e.clientX - r.left) / r.width * 100))); });
+  let wx = 56, wTarget = 56, wRaf = 0, wTouched = false, wDrag = false;
+  const paint = (v) => { wipe.style.setProperty("--x", `${v}%`); range.value = String(Math.round(v)); };
+  const glide = () => {
+    wx += (wTarget - wx) * (reduce ? 1 : .32);
+    if (Math.abs(wTarget - wx) < .05) wx = wTarget;
+    paint(wx); wRaf = wx === wTarget ? 0 : requestAnimationFrame(glide);
+  };
+  const aim = (v) => { wTarget = Math.max(0, Math.min(100, v)); if (!wRaf) wRaf = requestAnimationFrame(glide); };
+  const fromPointer = (e) => { const r = wipe.getBoundingClientRect(); return (e.clientX - r.left) / r.width * 100; };
+  paint(56);
+  range.addEventListener("input", () => { wTouched = true; aim(+range.value); });
+  wipe.addEventListener("pointerenter", () => { wTouched = true; });
+  wipe.addEventListener("pointerdown", (e) => { wTouched = true; wDrag = true; wipe.setPointerCapture(e.pointerId); aim(fromPointer(e)); });
+  wipe.addEventListener("pointermove", (e) => { if (e.pointerType === "mouse" || wDrag) { wTouched = true; aim(fromPointer(e)); } });
+  const stopDrag = () => { wDrag = false; };
+  wipe.addEventListener("pointerup", stopDrag); wipe.addEventListener("pointercancel", stopDrag);
   if (!reduce) visible(wipe, (v) => {
-    if (!v || wipe._swept) return; wipe._swept = true;
+    if (!v || wipe._swept || wTouched) return; wipe._swept = true;
     const keys = [[0, 92], [900, 22], [1700, 56]], t0 = performance.now();
     const tick = (now) => {
+      if (wTouched) return;
       const t = now - t0; let i = 0; while (i < keys.length - 2 && t > keys[i + 1][0]) i++;
       const [a, va] = keys[i], [b, vb] = keys[i + 1], k = Math.min(1, (t - a) / (b - a)), e = k * k * (3 - 2 * k);
-      setX(va + (vb - va) * e); if (t < keys.at(-1)[0]) requestAnimationFrame(tick);
+      wx = wTarget = va + (vb - va) * e; paint(wx); if (t < keys.at(-1)[0]) requestAnimationFrame(tick);
     };
     requestAnimationFrame(tick);
   });
@@ -487,13 +502,19 @@
     if (k < 0 || k === deskNow) return;
     deskNow = k;
     cards.forEach((c, i) => {
-      c.dataset.pos = i < k ? "past" : String(Math.min(i - k, 3));
+      c.dataset.pos = i < k - 1 ? "gone" : i < k ? "past" : String(Math.min(i - k, 3));
       c.style.zIndex = String(10 - Math.abs(i - k));
       c.toggleAttribute("inert", i !== k);
     });
     qs.forEach((b, i) => { b.setAttribute("aria-selected", String(i === k)); b.classList.toggle("done", i < k); });
   }
   qs.forEach((b) => b.addEventListener("click", () => pick(b.dataset.sample)));
+  let sx = null;
+  deck.addEventListener("pointerdown", (e) => { if (e.pointerType !== "mouse") sx = e.clientX; });
+  deck.addEventListener("pointerup", (e) => {
+    if (sx === null) return; const dx = e.clientX - sx; sx = null;
+    if (Math.abs(dx) > 40) pick(DIDS[Math.max(0, Math.min(DIDS.length - 1, deskNow + (dx < 0 ? 1 : -1)))]);
+  });
   pick(DIDS[0]);
 
   /* ---------- wires: dotted SVG lines between two boxes, recomputed on resize ---------- */
@@ -690,11 +711,11 @@
   /* pins are made in page order, so each one's start counts the space the earlier one adds.
      The whole section holds under the nav (never half cut), and each step costs a short scroll. */
   const STEP = 190;
-  const holdSection = (sel, steps, at) => {
+  const holdSection = (sel, steps, at, step = STEP) => {
     const sec = $(sel);
     return ST.create({
-      trigger: sec, start: () => (sec.offsetHeight > innerHeight - 68 ? "bottom bottom" : "top top+=68"),
-      end: () => `+=${STEP * (steps - 1) + 120}`, pin: true, scrub: true, anticipatePin: 1,
+      trigger: sec, start: () => (sec.dataset.under === "nav" ? (sec.offsetHeight > innerHeight ? "bottom bottom" : "top top") : sec.offsetHeight > innerHeight - 68 ? "bottom bottom" : "top top+=68"),
+      end: () => `+=${step * (steps - 1) + 160}`, pin: true, scrub: true, anticipatePin: 1,
       onUpdate: (self) => at(Math.min(steps - 1, Math.floor(self.progress * steps * .999))),
     });
   };
@@ -711,7 +732,7 @@
   };
   mm.add("(min-width: 1024px)", () => {
     const pins = [
-      holdSection("#product", DIDS.length, (i) => pick(DIDS[i])),
+      holdSection("#product", DIDS.length, (i) => pick(DIDS[i]), 320),
       holdSection("#languages", LIDS.length, (i) => showLang(LIDS[i])),
       (storyAt(0), holdStory()),
     ];

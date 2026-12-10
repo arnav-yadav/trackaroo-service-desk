@@ -53,6 +53,7 @@
   let LANG = (() => { const l = new URLSearchParams(location.search).get("lang") || (() => { try { return localStorage.getItem("desk-lang"); } catch (e) { return null; } })(); return l === "hi" || l === "hl" ? l : "en"; })();
   const t = (k, ...a) => { const v = STR[LANG][k] ?? STR.en[k]; return typeof v === "function" ? v(...a) : (v ?? k); };
   const loc = () => STR[LANG]._locale;
+  const REDUCE = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   /* ---------- the five situations ---------- */
   const SIT = ["call", "reply", "booked", "lead", "done"];
@@ -172,11 +173,18 @@
     const c = counts(), h = new Date().toLocaleString("en-GB", { hour: "numeric", hour12: false, timeZone: "Asia/Kolkata" });
     const greet = +h < 12 ? t("greetMorning") : +h < 17 ? t("greetAfternoon") : t("greetEvening");
     const line = c.call ? t("sumCall", c.call) : c.reply ? t("sumReply", c.reply) : c.booked ? t("sumBooked", c.booked) : c.lead ? t("sumLead", c.lead) : t("sumNone");
-    const g = $("#greet"), txt = S.offline ? t("offline") : greet + " " + line;
-    if (g.textContent !== txt) {
+    const g = $("#greet"), day = new Date().toLocaleDateString(loc(), { weekday: "short", day: "numeric", month: "short", timeZone: "Asia/Kolkata" });
+    const hello = greet.replace(/[.।!]\s*$/, ""), txt = S.offline ? t("offline") : [hello, day, line].join("|");
+    if (g.dataset.txt !== txt) {
+      g.dataset.txt = txt;
       g.classList.toggle("off", S.offline);
       if (S.offline) put(g, t("offline"));
-      else put(g, el("span", { class: "hi", text: greet + " " }), line);
+      else {
+        const blur = !S.greeted && !REDUCE; S.greeted = true;   // the hello blurs into focus word by word, once per visit
+        put(g, el("span", { class: "hi" + (blur ? " blur-in" : "") },
+          el("span", { class: "hello" }, hello.split(" ").map((w, i) => el("span", { class: "w", style: `--i:${i}`, text: w + " " }))),
+          el("span", { class: "day", text: day })), el("span", { class: "do", text: line }));
+      }
     }
     const open = S.items.filter(r => inTile(r, "open")).length;  // "everyone open" sits with the other filters, so nothing jumps
     put($("#tiles"), el("button", { type: "button", id: "tile-open", class: "tile s-open" + (open ? "" : " zero"), "aria-pressed": String(S.filter === "open"),
@@ -186,8 +194,25 @@
       title: s === "lead" ? t("tileAlso") : null,
       onclick: () => setFilter(S.filter === s ? "open" : s),
     }, el("span", { class: "ico" }, svg(ICON[s], 20, 1.9)), el("span", { class: "n", text: c[s] }), el("span", { class: "w", text: t("sit_" + s) }))));
+    // the big count tiles: the morning at a glance; each one filters the list like its chip
+    put($("#stats"), ["call", "reply", "booked", "lead"].map(s => el("button", {
+      type: "button", class: `stat s-${s}` + (c[s] ? "" : " zero"), "aria-pressed": String(S.filter === s),
+      onclick: () => setFilter(S.filter === s ? "open" : s),
+    }, el("span", { class: "n", text: c[s] }), el("span", { class: "w" }, svg(ICON[s], 14, 2.2), t("sit_" + s)),
+      el("span", { class: "bar", "aria-hidden": "true" }, el("i", { style: `width:${open ? Math.round(100 * c[s] / open) : 0}%` })))));
+    if (!S.counted && S.items.length) { S.counted = true; if (!REDUCE) countUp([...document.querySelectorAll("#stats .stat .n")]); }
   }
-  function setFilter(f) { S.filter = f; renderSummary(); renderList(); }
+  // the tile numbers count up from 0 once, when the list first arrives
+  function countUp(nodes) {
+    const ends = nodes.map(n => +n.textContent), t0 = performance.now();
+    const step = now => {
+      const k = Math.min(1, (now - t0) / 800), e = 1 - Math.pow(1 - k, 3);
+      nodes.forEach((n, i) => { if (n.isConnected) n.textContent = Math.round(ends[i] * e); });
+      if (k < 1) requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  }
+  function setFilter(f) { S.filter = f; S.enterList = true; renderSummary(); renderList(); }
 
   /* ---------- list ---------- */
   const matches = r => {
@@ -228,7 +253,7 @@
   function renderList() {
     const rows = visible(), list = $("#list");
     put($("#showing"),
-      el("span", { text: `${t("showing")}: ${S.filter === "open" ? t("allOpen") : t("sit_" + S.filter)} (${rows.length})` }));
+      el("span", { text: `${t("showing")}: ${S.filter === "open" ? t("allOpen") : t("sit_" + S.filter)} (${rows.length})` }),);
     if (!rows.length && !S.pending.length) {
       const allDone = S.filter === "open" && !S.q;
       put(list, el("li", { class: "empty" },
@@ -237,6 +262,12 @@
       return;
     }
     put(list, S.pending.map(pendingRow), rows.map(row));
+    if (S.enterList !== false && !REDUCE && rows.length) {
+      S.enterList = false;
+      [...list.children].slice(0, 14).forEach((li, i) => li.style.setProperty("--i", i));
+      list.classList.remove("list--enter"); void list.offsetWidth; list.classList.add("list--enter");
+      clearTimeout(S.enterT); S.enterT = setTimeout(() => list.classList.remove("list--enter"), 1100);
+    }
   }
   const renderAll = () => { renderSummary(); renderList(); };
 
@@ -373,12 +404,13 @@
     if (b !== "done" && s !== "done") {
       const lang = S.replyLang || custLang(d), text = replyText(r, d, lang);
       if (text) {
-        copyBtn = el("button", { class: "btn", type: "button", onclick: async () => {
+        copyBtn = el("button", { class: "btn copy-btn", type: "button", "aria-label": t("copyReply"), onclick: async () => {
           try { await navigator.clipboard.writeText(text); } catch (e) { const ta = el("textarea", { style: "position:fixed;opacity:0" }); ta.value = text; document.body.append(ta); ta.select(); document.execCommand("copy"); ta.remove(); }
-          put(copyBtn, svg(ICON.done, 18, 2.2), t("copied")); setTimeout(() => put(copyBtn, svg(ICON.copy, 18), t("copyReply")), 1800);
-        } }, svg(ICON.copy, 18), t("copyReply"));
+          copyBtn.classList.add("is-done"); put(copyBtn, svg(ICON.done, 16, 2.4), t("copied"));
+          setTimeout(() => { copyBtn.classList.remove("is-done"); put(copyBtn, svg(ICON.copy, 16), t("copy")); }, 1800);
+        } }, svg(ICON.copy, 16), t("copy"));
         reply = el("section", { class: "reply", "aria-label": t("readyReply") },
-          el("header", {}, el("h2", { text: t("readyReply") }),
+          el("header", {}, el("div", { class: "reply-top" }, el("h2", { text: t("readyReply") }), copyBtn),
             el("div", { class: "chips", role: "group", "aria-label": t("replyIn") }, el("span", { class: "lbl", text: t("replyIn") + ":" }), ["en", "hi", "hl"].map(l => el("button", {
               type: "button", "aria-pressed": String(l === lang), lang: l === "hi" ? "hi" : l === "hl" ? "hi-Latn" : "en",
               onclick: () => { S.replyLang = l; renderDesk(); },
@@ -390,15 +422,56 @@
     if (!autoDone(r)) {
       const main = el("button", { class: `btn btn--main s-${s}`, type: "button", id: "main", onclick: mainStep },
         svg(s === "done" ? ICON.back : ICON.done, 20, 2.2), t("main_" + s));
-      actions = el("div", { class: "actions" }, main, copyBtn,
-        s !== "done" ? el("button", { class: "btn", type: "button", onclick: openPass }, svg(ICON.hand, 18), t("passOn")) : null);
+      actions = el("div", { class: "actions" }, main,
+        s !== "done" ? el("button", { class: "btn", type: "button", onclick: openPass }, svg(ICON.hand, 18), t("passOn")) : null,
+        nextButton());
     }
     const label = k => t("key_" + k), words = k => t(k);
-    const convo = el("section", { class: "convo", "aria-label": t("wrote") },
-      el("div", { class: "convo-head" }, el("h2", { text: t("wrote") }), el("span", { text: `${msgs.length}` })), messages(d, label, words));
-    const nextBtn = el("div", { class: "next" }, el("button", { class: "btn", type: "button", onclick: () => goNext(false) }, t("next"), svg(ICON.next, 18)));
+    const convo = el("section", { class: "convo", "aria-label": t("wrote") }, stageTrack(d, r, tk, name),
+      el("div", { class: "convo-head" }, el("h2", { text: t("wrote") }), el("span", { text: `${msgs.length}` })), messages(d, label, words),
+      (tk.booking || {}).ticket_id ? el("p", { class: "filed" }, el("span", { text: t("filedAs") }), el("b", { class: "mono", text: tk.booking.ticket_id })) : null);
+    const nextBtn = actions ? null : el("div", { class: "next" }, el("button", { class: "btn", type: "button", onclick: () => goNext(false) }, t("next"), svg(ICON.next, 18)));
     put($("#detail"), el("div", { class: "split" }, convo, el("article", { class: `focus s-${s}` }, back, banner, person, facts, notes, actions, reply, nextBtn)));
     const c = $("#detail .convo"); if (c) c.scrollTop = c.scrollHeight;   // newest message in view, the whole thread above it
+    if (!REDUCE && S.trackFor !== S.sel) { S.trackFor = S.sel; $("#detail .stages")?.classList.add("fill"); }
+    const bq = $("#detail .reply blockquote"), key = S.sel + "|" + (S.replyLang || "");
+    if (bq && !REDUCE && S.typedFor !== key) { S.typedFor = key; typeOut(bq); }
+  }
+
+  // "Next" says who it opens: the customer after this one in the list as it is filtered now
+  function nextButton() {
+    const rows = visible(), i = rows.findIndex(x => x.trace_id === S.sel), n = rows.length > 1 ? rows[(i + 1) % rows.length] : null;
+    const shine = S.justDone && !REDUCE; S.justDone = false;
+    return el("button", { class: "btn next-btn" + (shine ? " shine" : ""), type: "button", onclick: () => goNext(false) },
+      n ? [el("span", { class: "lbl", text: t("nextShort") + ":" }), el("b", { text: n.customer || t("unknownName") }),
+        el("span", { class: `dot s-${sitOf(n)}`, "aria-hidden": "true" }), el("span", { class: "sit", text: t("sit_" + sitOf(n)) })] : el("b", { text: t("next") }),
+      el("span", { class: "arr" }, svg(ICON.next, 18)));
+  }
+
+  // the ticket's journey, read straight from the ticket: what it understood, who it found, the slot, the number
+  function stageTrack(d, r, tk, name) {
+    const bk = tk.booking || {}, slot = r.slot_date ? [fmtDate(r.slot_date), r.slot_window ? t("win_" + r.slot_window) : null].filter(Boolean).join(", ") : "";
+    const stops = [
+      ["ok", t("st_read"), chan((((d.thread || {}).messages || []).find(m => m.sender === "customer") || {}).channel) || "—"],
+      ["ok", t("st_understood"), wants(r)],
+      tk.customer_id ? ["ok", t("st_customer"), name] : ["wait", t("st_customer"), t("st_notFound")],
+      bk.status === "booked" ? ["ok", t("st_slot"), slot] : bk.status === "awaiting_customer" ? ["wait", t("st_slot"), t("st_ask")] : ["skip", t("st_slot"), t("st_notNeeded")],
+      bk.ticket_id ? ["ok", t("st_filed"), bk.ticket_id] : ["wait", t("st_filed"), "…"],
+    ];
+    return el("ol", { class: "stages", "aria-label": t("st_track") }, stops.map(([st, k, v], i) =>
+      el("li", { class: "st st--" + st, style: `--i:${i}` }, el("span", { class: "pin", "aria-hidden": "true" }), el("span", { class: "k", text: k }), el("span", { class: "v", text: v }))));
+  }
+  // the ready reply types itself out in about 0.6 s; the full text is in place for copy and screen readers at once
+  function typeOut(node) {
+    const full = node.textContent, t0 = performance.now();
+    node.setAttribute("aria-label", full);
+    const step = now => {
+      const k = Math.min(1, (now - t0) / 650);
+      if (!node.isConnected) return;
+      node.textContent = full.slice(0, Math.ceil(full.length * k));
+      if (k < 1) requestAnimationFrame(step); else node.removeAttribute("aria-label");
+    };
+    node.textContent = ""; requestAnimationFrame(step);
   }
 
   /* ---------- the advisor's actions ---------- */
@@ -433,6 +506,7 @@
     }
     const idx = visible().findIndex(x => x.trace_id === id);
     if (!(await setDone(id, true))) return;
+    S.justDone = true;
     renderAll();
     const buyer = baseSit(r) !== "lead" && has(r.lead) ? " " + t("why_lead", t("lead_" + r.lead)) : "";
     toast(t("markedDone", name) + buyer, t("undo"), async () => { await setDone(id, false); renderAll(); select(id, true); });

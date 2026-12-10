@@ -2,7 +2,7 @@
    Built for a service advisor on a laptop all day (1366×768 first). Five situations, each one colour +
    one icon + one word, used the same way in the tiles, the list and the open customer; colour is
    never the only signal. Body 16px, nothing under 13px, buttons 40px+. Light is the default grade.
-   The background is two slow corner glows and a faint car drawing; text always sits on a panel. */
+   The background is one calm ground for the whole desk (see "One ground" at the end). */
 
 :root, html[data-grade="light"] {
   --bg: #f3efea;
@@ -562,3 +562,157 @@ html[data-grade="dark"] .listpane .tile.s-reply:not([aria-pressed="true"]) .w, h
 }
 .welcome.tour .tour-langs { display: flex; margin-bottom: 14px; }
 .welcome.tour .tour-langs button { flex: 1; }
+/* ===== One ground (overnight, 10 Dec): the header, the list, the conversation and the customer card share one
+   calm surface, split by hairlines only. Things you read or press (messages, the ready reply, the search box,
+   the open customer, buttons) sit on raised white, so the eye goes to them and not to the panels. ===== */
+:root, html[data-grade="light"] { --ground: #f7f6f3; }
+html[data-grade="dark"] { --ground: #13151a; }
+html, body { background: var(--ground); }
+.top, .summary, .right .summary, .pane, .listpane, .detail, .convo-head, .focus, .focus > .actions { background: var(--ground); }
+.btn:not(.btn--accent):not(.btn--main):not(.btn--quiet) { background: var(--raise); }
+.listhead input { background: var(--raise); }
+.row:hover { background: color-mix(in srgb, var(--raise) 65%, transparent); }
+.row[aria-current="true"] { background: var(--raise); box-shadow: inset 0 0 0 1px var(--line-strong); }
+.reply { background: var(--raise); }
+.reply blockquote { background: var(--ground); }
+.msg--dealer .bubble { background: color-mix(in srgb, var(--raise) 55%, var(--ground)); }
+/* Behind the scenes on the same ground: each block is one raised card, the fields inside sit on the ground tone */
+.tech .card { background: var(--raise); border-radius: 10px; }
+.tech .field { background: var(--ground); border-radius: 8px; }
+.trace .pip { background: var(--raise); }
+@media (max-width: 900px) { .listpane { border-right: 0; } }
+/* the end of the conversation says where it went: a hairline with the ticket number, the thread's last stop */
+.filed { max-width: 760px; display: flex; align-items: center; gap: 10px; margin: 18px 0 0; color: var(--muted); font-size: 13px; }
+.filed::before, .filed::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+.filed b { color: var(--ink-2); font-weight: 600; }
+
+/* ---------- Designed ground (design-elevate): a faint dot grid where the screen is empty, a soft glow up top ---------- */
+:root, html[data-grade="light"] { --dot: rgba(23, 25, 31, .085); --glow: rgba(0, 105, 77, .07); }
+html[data-grade="dark"] { --dot: rgba(244, 241, 237, .06); --glow: rgba(86, 201, 162, .07); }
+.detail, .convo-head {
+  background-color: var(--ground);
+  background-image: radial-gradient(circle at 1px 1px, var(--dot) 1px, transparent 1.4px), radial-gradient(900px 420px at 0% 0%, var(--glow), transparent 70%);
+  background-size: 22px 22px, 100% 100%;
+  background-attachment: local, local;
+}
+.convo-head { background-image: none; backdrop-filter: blur(6px); background-color: color-mix(in srgb, var(--ground) 88%, transparent); }
+.focus { background: var(--ground); box-shadow: -1px 0 0 var(--line); }
+.msg .bubble { box-shadow: 0 1px 2px rgba(23, 25, 31, .05); }
+
+/* ---------- The big count tiles: the morning at a glance ---------- */
+.summary { padding: 14px 18px; }
+.stats { display: grid; grid-template-columns: repeat(4, minmax(118px, 1fr)); gap: 10px; flex: 0 1 620px; }
+.stat {
+  --c: var(--ink); position: relative; display: grid; gap: 4px; text-align: left; padding: 10px 14px 12px; border-radius: 14px; cursor: pointer;
+  border: 1px solid var(--line); background: var(--raise); color: var(--ink); font: inherit; overflow: hidden;
+  transition: transform .18s cubic-bezier(.2,.7,.2,1), box-shadow .18s, border-color .18s;
+}
+.stat.s-call { --c: var(--call); } .stat.s-reply { --c: var(--reply); } .stat.s-booked { --c: var(--booked); } .stat.s-lead { --c: var(--lead); }
+.stat::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 4px; background: var(--c); }
+.stat .n { font-size: 30px; line-height: 1; font-weight: 700; letter-spacing: -.03em; color: var(--c); font-variant-numeric: tabular-nums; }
+.stat .w { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 600; color: var(--ink-2); white-space: nowrap; }
+.stat .w svg { color: var(--c); flex: none; }
+.stat .bar { height: 4px; border-radius: 4px; background: color-mix(in srgb, var(--c) 14%, transparent); overflow: hidden; margin-top: 4px; }
+.stat .bar i { display: block; height: 100%; border-radius: inherit; background: var(--c); transition: width .6s cubic-bezier(.2,.7,.2,1); }
+.stat:hover { transform: translateY(-2px); box-shadow: 0 8px 20px -12px rgba(23, 25, 31, .35); border-color: var(--line-strong); }
+.stat:active { transform: translateY(0) scale(.98); }
+.stat[aria-pressed="true"] { border-color: var(--c); box-shadow: inset 0 0 0 1px var(--c); background: color-mix(in srgb, var(--c) 6%, var(--raise)); }
+.stat.zero { opacity: .55; }
+@media (max-width: 1200px) { .stats { grid-template-columns: repeat(4, minmax(96px, 1fr)); } .stat .n { font-size: 24px; } }
+@media (max-width: 900px) { .stats { display: none; } }
+@media (prefers-reduced-motion: reduce) { .stat, .stat .bar i { transition: none; } }
+/* the filter chips keep their own width and wrap; under 1320px they were squeezed into one overlapping row */
+.listpane .tiles { flex-wrap: wrap; }
+.listpane .tile { flex: 0 0 auto; }
+:root, html[data-grade="light"] { --dot: rgba(23, 25, 31, .13); }
+html[data-grade="dark"] { --dot: rgba(244, 241, 237, .09); }
+
+/* ---------- One filter, at the top (design-elevate, round 2) ---------- */
+/* desktop: the big tiles are the filter, so the sidebar keeps only search and the list; phones keep the chips */
+.showing { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; }
+
+/* the greeting in two lines: the day small, the instruction large; the tiles take the rest of the row */
+.summary { padding: 10px 18px; gap: 20px; flex-wrap: nowrap; }
+.greet { flex: 0 1 380px; display: grid; gap: 2px; font-size: 18px; font-weight: 700; line-height: 1.25; }
+.greet .hi { font-size: 12.5px; font-weight: 600; color: var(--muted); letter-spacing: .01em; }
+.stats { flex: 1 1 auto; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+/* shorter tiles: number and label on one line, the share bar under them */
+.stat { grid-template-columns: auto minmax(0, 1fr); align-items: center; column-gap: 10px; row-gap: 6px; padding: 9px 14px 10px; }
+.stat .n { font-size: 26px; }
+.stat .w { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.stat .bar { grid-column: 1 / -1; margin-top: 0; }
+@media (max-width: 1320px) { .summary { flex-wrap: wrap; gap: 8px; } .greet { flex-basis: 100%; } .stat .n { font-size: 22px; } }
+
+/* "Next" sits in the pinned action bar: always in reach, never a scroll away */
+
+/* ---------- Round 3: chips without numbers, a two-font greeting, a Next that says who ---------- */
+/* desktop: the chips filter, the big tiles count; phones (no tiles) keep the numbers on the chips */
+@media (min-width: 901px) { .listpane .tile .n { display: none; } .listpane .tile { gap: 7px; } }
+
+/* "Good morning" in the landing page's serif, the date small beside it, the instruction on one line under */
+.greet { flex: 0 1 460px; display: grid; gap: 3px; }
+.greet .hi { display: flex; align-items: baseline; gap: 12px; color: var(--ink); }
+.greet .hello { font: 400 34px/1 "Instrument Serif", "IBM Plex Sans Devanagari", Georgia, serif; letter-spacing: -.015em; white-space: nowrap; }
+html[lang="hi"] .greet .hello { font: 600 26px/1.1 "IBM Plex Sans Devanagari", var(--sans, sans-serif); }
+.greet .day { font: 500 11.5px/1 "IBM Plex Mono", ui-monospace, monospace; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.greet .do { font-size: 15px; font-weight: 600; color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.greet .hello .w { display: inline-block; white-space: pre; }
+.blur-in .hello .w { animation: blurIn .7s cubic-bezier(.2,.7,.2,1) both; animation-delay: calc(var(--i) * 120ms); }
+@keyframes blurIn { from { opacity: 0; filter: blur(10px); transform: translateY(6px); } to { opacity: 1; filter: none; transform: none; } }
+@media (max-width: 1320px) { .greet .hello { font-size: 30px; } }
+
+/* Next: a full button that previews the next customer */
+.next-btn { width: 100%; min-height: 46px; justify-content: flex-start; gap: 8px; padding: 0 14px; position: relative; overflow: hidden;
+  border: 1.5px solid color-mix(in srgb, var(--brand) 55%, var(--line)) !important; background: color-mix(in srgb, var(--brand) 7%, var(--raise)) !important; color: var(--ink); font-size: 15px; }
+.next-btn .lbl { color: var(--muted); font-weight: 600; }
+.next-btn b { font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.next-btn .dot { width: 8px; height: 8px; border-radius: 50%; flex: none; background: var(--c, var(--done)); margin-left: 4px; }
+.next-btn .dot.s-call { --c: var(--call); } .next-btn .dot.s-reply { --c: var(--reply); } .next-btn .dot.s-booked { --c: var(--booked); } .next-btn .dot.s-lead { --c: var(--lead); }
+.next-btn .sit { color: var(--muted); font-size: 13.5px; font-weight: 600; white-space: nowrap; }
+.next-btn .arr { margin-left: auto; display: inline-flex; color: var(--brand); transition: transform .2s cubic-bezier(.2,.7,.2,1); }
+.next-btn:hover { background: color-mix(in srgb, var(--brand) 13%, var(--raise)) !important; border-color: var(--brand) !important; }
+.next-btn:hover .arr { transform: translateX(4px); }
+.next-btn.shine::after { content: ""; position: absolute; inset: 0; background: linear-gradient(105deg, transparent 30%, color-mix(in srgb, var(--brand) 28%, transparent) 50%, transparent 70%); transform: translateX(-110%); animation: nextShine 1.1s .35s cubic-bezier(.2,.7,.2,1) both; pointer-events: none; }
+@keyframes nextShine { to { transform: translateX(110%); } }
+@media (prefers-reduced-motion: reduce) { .blur-in .hello .w, .next-btn.shine::after { animation: none; } .next-btn .arr { transition: none; } }
+
+/* ---------- Step 2: the ticket's stage track, rows that slide in, a reply that types itself ---------- */
+.stages { list-style: none; margin: 14px 0 0; padding: 12px 16px; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0;
+  border: 1px solid var(--line); border-radius: 12px; background: var(--raise); max-width: 760px; }
+.st { position: relative; display: grid; gap: 2px; padding-top: 20px; min-width: 0; }
+.st .pin { position: absolute; top: 0; left: 0; width: 12px; height: 12px; border-radius: 50%; background: var(--booked); box-shadow: 0 0 0 3px color-mix(in srgb, var(--booked) 18%, transparent); z-index: 1; }
+.st:not(:last-child)::after { content: ""; position: absolute; top: 5px; left: 16px; right: 4px; height: 2px; border-radius: 2px; background: var(--booked); transform-origin: left; }
+.st--wait .pin { background: var(--raise); box-shadow: inset 0 0 0 2px var(--reply), 0 0 0 3px color-mix(in srgb, var(--reply) 16%, transparent); }
+.st--skip .pin { background: var(--raise); box-shadow: inset 0 0 0 2px var(--line-strong); }
+.st--wait::after, .st--skip::after, .st:has(+ .st--skip)::after, .st:has(+ .st--wait)::after { background: var(--line-strong) !important; }
+.st .k { font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.st .v { font-size: 13.5px; font-weight: 650; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding-right: 10px; }
+.st--wait .v { color: var(--reply); } .st--skip .v { color: var(--muted); font-weight: 500; }
+.stages.fill .pin { animation: pinIn .35s cubic-bezier(.34,1.56,.64,1) both; animation-delay: calc(var(--i) * 140ms); }
+.stages.fill .st::after { animation: lineIn .3s cubic-bezier(.2,.7,.2,1) both; animation-delay: calc(var(--i) * 140ms + 90ms); }
+@keyframes pinIn { from { transform: scale(0); } to { transform: none; } }
+@keyframes lineIn { from { transform: scaleX(0); } to { transform: none; } }
+@media (max-width: 700px) { .stages { grid-template-columns: repeat(5, minmax(84px, 1fr)); overflow-x: auto; } }
+
+.list--enter > .row { animation: rowIn .42s cubic-bezier(.2,.7,.2,1) both; animation-delay: calc(var(--i, 14) * 35ms); }
+@keyframes rowIn { from { opacity: 0; transform: translateX(-12px); } to { opacity: 1; transform: none; } }
+
+@media (prefers-reduced-motion: reduce) { .stages.fill .pin, .stages.fill .st::after, .list--enter > .row { animation: none; } }
+@media (max-width: 900px) { .greet .do { white-space: normal; } }
+/* one continuous dot grid: the sticky "What they wrote" bar wears the same dots, pinned to the viewport, so no seam shows */
+.detail, .convo-head {
+  background-color: var(--ground);
+  background-image: radial-gradient(circle at 1px 1px, var(--dot) 1px, transparent 1.4px), radial-gradient(900px 420px at 30% 0%, var(--glow), transparent 70%);
+  background-size: 22px 22px, 100% 100%;
+  background-attachment: fixed, fixed;
+}
+.convo-head { backdrop-filter: none; }
+/* the copy button sits with the reply it copies */
+.reply-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; }
+.reply header { flex-direction: column; align-items: stretch; }
+.copy-btn { min-height: 34px; padding: 0 12px; gap: 6px; font-size: 14px; font-weight: 700; color: var(--brand); border-color: color-mix(in srgb, var(--brand) 45%, var(--line)) !important; }
+.copy-btn:hover { border-color: var(--brand) !important; background: color-mix(in srgb, var(--brand) 8%, var(--raise)) !important; }
+.copy-btn.is-done { color: var(--booked-ink, #fff); background: var(--booked) !important; border-color: var(--booked) !important; }
+/* the toast is dark: its Undo button stays see-through with light text (the raised-white button rule must not reach it) */
+.toast .btn, .toast .btn:not(.btn--accent):not(.btn--main):not(.btn--quiet) { background: transparent; color: var(--bg); border-color: color-mix(in srgb, var(--bg) 45%, transparent); font-weight: 700; }
+.toast .btn:hover { background: color-mix(in srgb, var(--bg) 16%, transparent) !important; }
