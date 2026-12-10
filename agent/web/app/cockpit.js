@@ -212,7 +212,7 @@
     };
     requestAnimationFrame(step);
   }
-  function setFilter(f) { S.filter = f; renderSummary(); renderList(); }
+  function setFilter(f) { S.filter = f; S.enterList = true; renderSummary(); renderList(); }
 
   /* ---------- list ---------- */
   const matches = r => {
@@ -262,6 +262,12 @@
       return;
     }
     put(list, S.pending.map(pendingRow), rows.map(row));
+    if (S.enterList !== false && !REDUCE && rows.length) {
+      S.enterList = false;
+      [...list.children].slice(0, 14).forEach((li, i) => li.style.setProperty("--i", i));
+      list.classList.remove("list--enter"); void list.offsetWidth; list.classList.add("list--enter");
+      clearTimeout(S.enterT); S.enterT = setTimeout(() => list.classList.remove("list--enter"), 1100);
+    }
   }
   const renderAll = () => { renderSummary(); renderList(); };
 
@@ -420,12 +426,15 @@
         nextButton());
     }
     const label = k => t("key_" + k), words = k => t(k);
-    const convo = el("section", { class: "convo", "aria-label": t("wrote") },
+    const convo = el("section", { class: "convo", "aria-label": t("wrote") }, stageTrack(d, r, tk, name),
       el("div", { class: "convo-head" }, el("h2", { text: t("wrote") }), el("span", { text: `${msgs.length}` })), messages(d, label, words),
       (tk.booking || {}).ticket_id ? el("p", { class: "filed" }, el("span", { text: t("filedAs") }), el("b", { class: "mono", text: tk.booking.ticket_id })) : null);
     const nextBtn = actions ? null : el("div", { class: "next" }, el("button", { class: "btn", type: "button", onclick: () => goNext(false) }, t("next"), svg(ICON.next, 18)));
     put($("#detail"), el("div", { class: "split" }, convo, el("article", { class: `focus s-${s}` }, back, banner, person, facts, notes, actions, reply, nextBtn)));
     const c = $("#detail .convo"); if (c) c.scrollTop = c.scrollHeight;   // newest message in view, the whole thread above it
+    if (!REDUCE && S.trackFor !== S.sel) { S.trackFor = S.sel; $("#detail .stages")?.classList.add("fill"); }
+    const bq = $("#detail .reply blockquote"), key = S.sel + "|" + (S.replyLang || "");
+    if (bq && !REDUCE && S.typedFor !== key) { S.typedFor = key; typeOut(bq); }
   }
 
   // "Next" says who it opens: the customer after this one in the list as it is filtered now
@@ -436,6 +445,32 @@
       n ? [el("span", { class: "lbl", text: t("nextShort") + ":" }), el("b", { text: n.customer || t("unknownName") }),
         el("span", { class: `dot s-${sitOf(n)}`, "aria-hidden": "true" }), el("span", { class: "sit", text: t("sit_" + sitOf(n)) })] : el("b", { text: t("next") }),
       el("span", { class: "arr" }, svg(ICON.next, 18)));
+  }
+
+  // the ticket's journey, read straight from the ticket: what it understood, who it found, the slot, the number
+  function stageTrack(d, r, tk, name) {
+    const bk = tk.booking || {}, slot = r.slot_date ? [fmtDate(r.slot_date), r.slot_window ? t("win_" + r.slot_window) : null].filter(Boolean).join(", ") : "";
+    const stops = [
+      ["ok", t("st_read"), chan((((d.thread || {}).messages || []).find(m => m.sender === "customer") || {}).channel) || "—"],
+      ["ok", t("st_understood"), wants(r)],
+      tk.customer_id ? ["ok", t("st_customer"), name] : ["wait", t("st_customer"), t("st_notFound")],
+      bk.status === "booked" ? ["ok", t("st_slot"), slot] : bk.status === "awaiting_customer" ? ["wait", t("st_slot"), t("st_ask")] : ["skip", t("st_slot"), t("st_notNeeded")],
+      bk.ticket_id ? ["ok", t("st_filed"), bk.ticket_id] : ["wait", t("st_filed"), "…"],
+    ];
+    return el("ol", { class: "stages", "aria-label": t("st_track") }, stops.map(([st, k, v], i) =>
+      el("li", { class: "st st--" + st, style: `--i:${i}` }, el("span", { class: "pin", "aria-hidden": "true" }), el("span", { class: "k", text: k }), el("span", { class: "v", text: v }))));
+  }
+  // the ready reply types itself out in about 0.6 s; the full text is in place for copy and screen readers at once
+  function typeOut(node) {
+    const full = node.textContent, t0 = performance.now();
+    node.setAttribute("aria-label", full);
+    const step = now => {
+      const k = Math.min(1, (now - t0) / 650);
+      if (!node.isConnected) return;
+      node.textContent = full.slice(0, Math.ceil(full.length * k));
+      if (k < 1) requestAnimationFrame(step); else node.removeAttribute("aria-label");
+    };
+    node.textContent = ""; requestAnimationFrame(step);
   }
 
   /* ---------- the advisor's actions ---------- */
