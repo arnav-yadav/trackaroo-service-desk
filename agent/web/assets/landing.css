@@ -743,3 +743,45 @@ h1.split .w { transition-delay: calc(150ms + var(--wi) * 70ms); }
   .dcard__go, .dcard__alt { height: 50px; }
 }
 @media (min-width: 1200px) { .dcard { width: min(700px, 100%); } }
+
+/* ---------- hero demo: the phone card types a real thread; the ticket fills from it ---------- */
+.tag--hero { left: 74%; width: min(330px, 46%); }
+.tag--hero.is-wait { opacity: .55; filter: saturate(.6); transition: opacity .4s, filter .4s; }
+.tag--hero:not(.is-wait) { transition: opacity .4s, filter .4s; }
+.demo-phone { position: absolute; left: 4%; top: 50%; translate: 0 -50%; z-index: 2; width: min(300px, 42%); height: min(440px, 76%); display: grid; grid-template-rows: auto 1fr; overflow: hidden;
+  border-radius: 26px; background: #f4f1ec; box-shadow: 0 0 0 1px rgba(60, 45, 30, .12), 0 0 0 7px #fff, 0 0 0 8px rgba(60, 45, 30, .1), var(--shadow); }
+.demo-phone__h { display: flex; align-items: center; gap: 8px; padding: 14px 16px 12px; background: #fff; border-bottom: 1px solid var(--line); font-size: 13.5px; }
+.demo-phone__h b { font-weight: 600; }
+.demo-phone__id { margin-left: auto; font: 500 11.5px/1 var(--mono); color: var(--muted); }
+.demo-phone__body { display: flex; flex-direction: column; justify-content: flex-end; gap: 8px; padding: 12px 12px 14px; overflow: hidden; }
+.dm { max-width: 88%; padding: 8px 11px; border-radius: 14px 14px 14px 4px; background: #fff; box-shadow: 0 0 0 1px rgba(60, 45, 30, .08); font-size: 13px; line-height: 1.42; overflow-wrap: anywhere; animation: pop .4s var(--pop) both; }
+.dm--dealer { align-self: flex-end; border-radius: 14px 14px 4px 14px; background: #dff1e8; }
+.dm--fwd { border: 1px dashed var(--line-2); background: transparent; box-shadow: none; }
+.dm.typing .dm__t::after { content: "• • •"; letter-spacing: 2px; color: var(--muted); animation: blink 1s steps(2) infinite; }
+@keyframes blink { 50% { opacity: .3; } }
+.dm mark { background: none; color: inherit; border-radius: 3px; transition: background-color .4s, box-shadow .4s; }
+.dm mark.car { background: rgba(31, 95, 224, .12); box-shadow: inset 0 -2px 0 var(--lead); }
+.dm mark.ev { background: var(--lead-soft); box-shadow: inset 0 -2px 0 var(--lead); }
+.dm mark.inj { text-decoration: line-through; text-decoration-color: var(--call); text-decoration-thickness: 2px; background: var(--call-soft); }
+.demo-phone__scan { position: absolute; left: 0; right: 0; top: 0; height: 90px; background: linear-gradient(180deg, transparent, rgba(0, 163, 122, .18) 60%, rgba(0, 163, 122, .5) 100%); border-bottom: 2px solid #00a37a; opacity: 0; pointer-events: none; }
+.demo-phone.is-scan .demo-phone__scan { animation: scan .75s var(--ease) both; }
+@keyframes scan { from { opacity: 1; transform: translateY(-90px); } 85% { opacity: 1; } to { opacity: 0; transform: translateY(440px); } }
+.demo-phone.is-read { box-shadow: 0 0 0 1px rgba(0, 163, 122, .5), 0 0 0 7px #fff, 0 0 0 8px rgba(0, 163, 122, .35), var(--shadow); transition: box-shadow .4s; }
+@media (max-width: 1023px) {
+  .conv { height: 860px; }
+  .demo-phone { left: 50%; top: 4%; translate: -50% 0; width: min(340px, 88%); height: 380px; }
+  .tag--hero { left: 50%; top: auto; bottom: 4%; width: min(340px, 88%); --ty: 0%; transform: translateX(-50%); }
+}
+@media (prefers-reduced-motion: reduce) { .dm, .demo-phone.is-scan .demo-phone__scan { animation: none; } }
+/* while a thread is being read, the ticket waits empty: only its labels show */
+.tag--hero.is-wait { opacity: 1; filter: none; }
+.tag--hero :is(.tag__h b, .tag__who, .tag__pills, .tag__kv dd) { transition: opacity .3s; }
+.tag--hero.is-wait :is(.tag__h b, .tag__who, .tag__pills, .tag__kv dd) { opacity: 0; }
+.tag--hero.is-wait .tag__kv dd { position: relative; }
+.tag--hero.is-wait::after { background: var(--line-2); }
+.tag--hero.is-wait :is(.tag__h b, .tag__who, .tag__pills, .tag__kv dd) { visibility: hidden; }
+@media (min-width: 1024px) and (max-width: 1279px) {
+  .demo-phone { left: 0; width: 44%; }
+  .tag--hero { left: 76%; width: 46%; }
+}
+.tag--hero.is-wait .tag__h span { visibility: hidden; }
