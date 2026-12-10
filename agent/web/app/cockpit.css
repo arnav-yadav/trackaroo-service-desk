@@ -699,3 +699,11 @@ html[lang="hi"] .greet .hello { font: 600 26px/1.1 "IBM Plex Sans Devanagari", v
 
 @media (prefers-reduced-motion: reduce) { .stages.fill .pin, .stages.fill .st::after, .list--enter > .row { animation: none; } }
 @media (max-width: 900px) { .greet .do { white-space: normal; } }
+/* one continuous dot grid: the sticky "What they wrote" bar wears the same dots, pinned to the viewport, so no seam shows */
+.detail, .convo-head {
+  background-color: var(--ground);
+  background-image: radial-gradient(circle at 1px 1px, var(--dot) 1px, transparent 1.4px), radial-gradient(900px 420px at 30% 0%, var(--glow), transparent 70%);
+  background-size: 22px 22px, 100% 100%;
+  background-attachment: fixed, fixed;
+}
+.convo-head { backdrop-filter: none; }
