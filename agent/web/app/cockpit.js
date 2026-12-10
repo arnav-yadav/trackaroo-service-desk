@@ -176,7 +176,7 @@
     if (g.textContent !== txt) {
       g.classList.toggle("off", S.offline);
       if (S.offline) put(g, t("offline"));
-      else put(g, el("span", { class: "hi", text: greet + " " }), line);
+      else put(g, el("span", { class: "hi", text: greet.replace(/[.।!]\s*$/, "") + " · " + new Date().toLocaleDateString(loc(), { weekday: "short", day: "numeric", month: "short", timeZone: "Asia/Kolkata" }) }), el("span", { class: "do", text: line }));
     }
     const open = S.items.filter(r => inTile(r, "open")).length;  // "everyone open" sits with the other filters, so nothing jumps
     put($("#tiles"), el("button", { type: "button", id: "tile-open", class: "tile s-open" + (open ? "" : " zero"), "aria-pressed": String(S.filter === "open"),
@@ -233,8 +233,12 @@
   }
   function renderList() {
     const rows = visible(), list = $("#list");
+    const nDone = S.items.filter(r => sitOf(r) === "done").length;
     put($("#showing"),
-      el("span", { text: `${t("showing")}: ${S.filter === "open" ? t("allOpen") : t("sit_" + S.filter)} (${rows.length})` }));
+      el("span", { text: `${t("showing")}: ${S.filter === "open" ? t("allOpen") : t("sit_" + S.filter)} (${rows.length})` }),
+      el("span", { class: "views-alt" },
+        S.filter !== "open" ? el("button", { type: "button", class: "linkbtn", onclick: () => setFilter("open"), text: t("showAllOpen") }) : null,
+        S.filter !== "done" && nDone ? el("button", { type: "button", class: "linkbtn", onclick: () => setFilter("done"), text: `${t("sit_done")} (${nDone})` }) : null));
     if (!rows.length && !S.pending.length) {
       const allDone = S.filter === "open" && !S.q;
       put(list, el("li", { class: "empty" },
@@ -397,13 +401,14 @@
       const main = el("button", { class: `btn btn--main s-${s}`, type: "button", id: "main", onclick: mainStep },
         svg(s === "done" ? ICON.back : ICON.done, 20, 2.2), t("main_" + s));
       actions = el("div", { class: "actions" }, main, copyBtn,
-        s !== "done" ? el("button", { class: "btn", type: "button", onclick: openPass }, svg(ICON.hand, 18), t("passOn")) : null);
+        s !== "done" ? el("button", { class: "btn", type: "button", onclick: openPass }, svg(ICON.hand, 18), t("passOn")) : null,
+        el("button", { class: "btn btn--quiet next-link", type: "button", onclick: () => goNext(false) }, t("next"), svg(ICON.next, 16)));
     }
     const label = k => t("key_" + k), words = k => t(k);
     const convo = el("section", { class: "convo", "aria-label": t("wrote") },
       el("div", { class: "convo-head" }, el("h2", { text: t("wrote") }), el("span", { text: `${msgs.length}` })), messages(d, label, words),
       (tk.booking || {}).ticket_id ? el("p", { class: "filed" }, el("span", { text: t("filedAs") }), el("b", { class: "mono", text: tk.booking.ticket_id })) : null);
-    const nextBtn = el("div", { class: "next" }, el("button", { class: "btn", type: "button", onclick: () => goNext(false) }, t("next"), svg(ICON.next, 18)));
+    const nextBtn = actions ? null : el("div", { class: "next" }, el("button", { class: "btn", type: "button", onclick: () => goNext(false) }, t("next"), svg(ICON.next, 18)));
     put($("#detail"), el("div", { class: "split" }, convo, el("article", { class: `focus s-${s}` }, back, banner, person, facts, notes, actions, reply, nextBtn)));
     const c = $("#detail .convo"); if (c) c.scrollTop = c.scrollHeight;   // newest message in view, the whole thread above it
   }
