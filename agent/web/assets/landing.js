@@ -699,7 +699,7 @@
   const holdSection = (sel, steps, at, step = STEP) => {
     const sec = $(sel);
     return ST.create({
-      trigger: sec, start: () => (sec.offsetHeight > innerHeight - 68 ? "bottom bottom" : "top top+=68"),
+      trigger: sec, start: () => (sec.dataset.under === "nav" ? (sec.offsetHeight > innerHeight ? "bottom bottom" : "top top") : sec.offsetHeight > innerHeight - 68 ? "bottom bottom" : "top top+=68"),
       end: () => `+=${step * (steps - 1) + 160}`, pin: true, scrub: true, anticipatePin: 1,
       onUpdate: (self) => at(Math.min(steps - 1, Math.floor(self.progress * steps * .999))),
     });

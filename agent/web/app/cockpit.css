@@ -713,3 +713,6 @@ html[lang="hi"] .greet .hello { font: 600 26px/1.1 "IBM Plex Sans Devanagari", v
 .copy-btn { min-height: 34px; padding: 0 12px; gap: 6px; font-size: 14px; font-weight: 700; color: var(--brand); border-color: color-mix(in srgb, var(--brand) 45%, var(--line)) !important; }
 .copy-btn:hover { border-color: var(--brand) !important; background: color-mix(in srgb, var(--brand) 8%, var(--raise)) !important; }
 .copy-btn.is-done { color: var(--booked-ink, #fff); background: var(--booked) !important; border-color: var(--booked) !important; }
+/* the toast is dark: its Undo button stays see-through with light text (the raised-white button rule must not reach it) */
+.toast .btn, .toast .btn:not(.btn--accent):not(.btn--main):not(.btn--quiet) { background: transparent; color: var(--bg); border-color: color-mix(in srgb, var(--bg) 45%, transparent); font-weight: 700; }
+.toast .btn:hover { background: color-mix(in srgb, var(--bg) 16%, transparent) !important; }
