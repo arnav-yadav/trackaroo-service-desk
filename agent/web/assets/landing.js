@@ -664,7 +664,7 @@
   const navTone = () => {
     nav.classList.toggle("is-stuck", scrollY > 8);
     const y = nav.offsetHeight / 2;
-    nav.classList.toggle("is-dark", nights.some((s) => { const r = s.getBoundingClientRect(); return r.top <= y && r.bottom >= y && r.left < innerWidth / 2 && r.right > innerWidth / 2; }));
+    nav.classList.toggle("is-dark", nights.some((s) => { const r = s.getBoundingClientRect(); return r.top <= y && r.bottom >= y; }));
   };
   addEventListener("scroll", navTone, { passive: true }); navTone();
   if (reduce || !("IntersectionObserver" in window)) fm.classList.add("is-in");
@@ -680,57 +680,44 @@
   if (!gsap || !ST || reduce) { storyAt(4); if (!reduce) langIO(); return; }
   gsap.registerPlugin(ST);
   /* smooth scrolling, driven by GSAP's clock so the pinned sections stay in step */
-  let lenis = null;
   if (window.Lenis) {
-    lenis = new window.Lenis({ lerp: .11, smoothWheel: true, anchors: { offset: -72 } });
+    const lenis = new window.Lenis({ lerp: .11, smoothWheel: true, anchors: { offset: -72 } });
     lenis.on("scroll", ST.update);
     gsap.ticker.add((t) => lenis.raf(t * 1000));
     gsap.ticker.lagSmoothing(0);
   }
   const mm = gsap.matchMedia();
-  const STEP = 190;   /* scroll px per step inside the journey */
-  /* §03-§05: one sideways journey. The page holds; scrolling walks each panel's own steps, then slides to the next.
-     Phases, in scroll units: the desk's 4 cards, a slide, 3 languages, a slide, the story's 5 steps. */
-  const journey = () => {
-    const root = $("#journey"), track = $(".journey__track", root), bar = $(".journey__bar", root), labels = $$("span", bar), fill = $(".journey__fill", bar);
-    const PH = [DIDS.length, 1, LIDS.length, 1, 5], total = PH.reduce((a, b) => a + b, 0);
-    const at1 = PH[0] + PH[1], at2 = at1 + PH[2] + PH[3];
-    root.classList.add("journey--on");
-    pick(DIDS[0]); showLang(LIDS[0]); storyAt(0);
-    const clamp = (v, n) => Math.max(0, Math.min(n - 1, Math.floor(v)));
-    const tl = gsap.timeline({ defaults: { ease: "none" }, scrollTrigger: {
-      trigger: root, start: "top 68px", end: () => `+=${STEP * total}`, pin: true, scrub: true, anticipatePin: 1, invalidateOnRefresh: true,
-      onUpdate: (self) => {
-        const u = self.progress * total * .9999;
-        pick(DIDS[clamp(u, PH[0])]);
-        showLang(LIDS[clamp(u - at1, PH[2])]);
-        storyAt(clamp(u - at2, 5));
-        const k = u < PH[0] + .5 ? 0 : u < at2 - .5 ? 1 : 2;
-        labels.forEach((l, i) => { l.classList.toggle("on", i === k); l.classList.toggle("past", i < k); });
-        fill.style.transform = `scaleX(${self.progress})`;
-        navTone();
-      },
-    } });
-    tl.to({}, { duration: PH[0] }).to(track, { xPercent: -100 / 3, duration: PH[1] })
-      .to({}, { duration: PH[2] }).to(track, { xPercent: -200 / 3, duration: PH[3] }).to({}, { duration: PH[4] });
-    labels[0].classList.add("on");
-    /* the nav's links to these three sections land on their panel, not on the journey's first screen */
-    const AT = { "#product": 0, "#languages": at1 + .05, "#story": at2 + .05 };
-    const go = (e) => {
-      const a = e.target.closest && e.target.closest("a[href^='#']"), f = a && AT[a.getAttribute("href")];
-      if (f === undefined) return;
-      e.preventDefault(); e.stopImmediatePropagation();
-      const st = tl.scrollTrigger, y = st.start + (st.end - st.start) * (f / total);
-      lenis ? lenis.scrollTo(y) : scrollTo({ top: y, behavior: "smooth" });
-    };
-    addEventListener("click", go, true);
-    return { kill() { removeEventListener("click", go, true); tl.scrollTrigger.kill(); tl.kill(); gsap.set(track, { clearProps: "transform" }); root.classList.remove("journey--on"); } };
+  /* pins are made in page order, so each one's start counts the space the earlier one adds.
+     The whole section holds under the nav (never half cut), and each step costs a short scroll. */
+  const STEP = 190;
+  const holdSection = (sel, steps, at) => {
+    const sec = $(sel);
+    return ST.create({
+      trigger: sec, start: () => (sec.offsetHeight > innerHeight - 68 ? "bottom bottom" : "top top+=68"),
+      end: () => `+=${STEP * (steps - 1) + 120}`, pin: true, scrub: true, anticipatePin: 1,
+      onUpdate: (self) => at(Math.min(steps - 1, Math.floor(self.progress * steps * .999))),
+    });
   };
-  mm.add("(min-width: 1200px) and (min-height: 760px)", () => {
-    const j = journey();
-    return () => { j.kill(); storyAt(4); };
+  const holdStory = () => {
+    const grid = $("#story-grid"), head = $("#story .sec__head"), mid = () => Math.round((innerHeight + 68) / 2);  /* centred under the nav */
+    const fade = gsap.fromTo(head, { opacity: 1, y: 0 }, { opacity: 0, y: -28, ease: "none", immediateRender: false,
+      scrollTrigger: { trigger: grid, start: "top 62%", end: () => `center ${mid()}px`, scrub: true } });
+    const pin = ST.create({
+      trigger: grid, start: () => (grid.offsetHeight > innerHeight - 112 ? "bottom bottom-=16" : `center ${mid()}px`),
+      end: () => `+=${STEP * 4 + 120}`, pin: true, scrub: true, anticipatePin: 1,
+      onUpdate: (self) => storyAt(Math.min(4, Math.floor(self.progress * 5 * .999))),
+    });
+    return { kill() { fade.scrollTrigger.kill(); fade.kill(); gsap.set(head, { clearProps: "opacity,transform" }); pin.kill(); } };
+  };
+  mm.add("(min-width: 1024px)", () => {
+    const pins = [
+      holdSection("#product", DIDS.length, (i) => pick(DIDS[i])),
+      holdSection("#languages", LIDS.length, (i) => showLang(LIDS[i])),
+      (storyAt(0), holdStory()),
+    ];
+    return () => { pins.forEach((t) => t.kill()); storyAt(4); };
   });
-  mm.add("(max-width: 1199px), (max-height: 759px)", () => { storyAt(4); const o = langIO(); return () => o && o.disconnect(); });
+  mm.add("(max-width: 1023px)", () => { storyAt(4); const o = langIO(); return () => o && o.disconnect(); });
   /* pinning adds height above the later sections: re-measure their lines */
   ST.addEventListener("refresh", redraw);
 })();
