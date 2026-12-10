@@ -707,3 +707,9 @@ html[lang="hi"] .greet .hello { font: 600 26px/1.1 "IBM Plex Sans Devanagari", v
   background-attachment: fixed, fixed;
 }
 .convo-head { backdrop-filter: none; }
+/* the copy button sits with the reply it copies */
+.reply-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; }
+.reply header { flex-direction: column; align-items: stretch; }
+.copy-btn { min-height: 34px; padding: 0 12px; gap: 6px; font-size: 14px; font-weight: 700; color: var(--brand); border-color: color-mix(in srgb, var(--brand) 45%, var(--line)) !important; }
+.copy-btn:hover { border-color: var(--brand) !important; background: color-mix(in srgb, var(--brand) 8%, var(--raise)) !important; }
+.copy-btn.is-done { color: var(--booked-ink, #fff); background: var(--booked) !important; border-color: var(--booked) !important; }

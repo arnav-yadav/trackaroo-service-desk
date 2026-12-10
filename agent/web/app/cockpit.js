@@ -404,12 +404,13 @@
     if (b !== "done" && s !== "done") {
       const lang = S.replyLang || custLang(d), text = replyText(r, d, lang);
       if (text) {
-        copyBtn = el("button", { class: "btn", type: "button", onclick: async () => {
+        copyBtn = el("button", { class: "btn copy-btn", type: "button", "aria-label": t("copyReply"), onclick: async () => {
           try { await navigator.clipboard.writeText(text); } catch (e) { const ta = el("textarea", { style: "position:fixed;opacity:0" }); ta.value = text; document.body.append(ta); ta.select(); document.execCommand("copy"); ta.remove(); }
-          put(copyBtn, svg(ICON.done, 18, 2.2), t("copied")); setTimeout(() => put(copyBtn, svg(ICON.copy, 18), t("copyReply")), 1800);
-        } }, svg(ICON.copy, 18), t("copyReply"));
+          copyBtn.classList.add("is-done"); put(copyBtn, svg(ICON.done, 16, 2.4), t("copied"));
+          setTimeout(() => { copyBtn.classList.remove("is-done"); put(copyBtn, svg(ICON.copy, 16), t("copy")); }, 1800);
+        } }, svg(ICON.copy, 16), t("copy"));
         reply = el("section", { class: "reply", "aria-label": t("readyReply") },
-          el("header", {}, el("h2", { text: t("readyReply") }),
+          el("header", {}, el("div", { class: "reply-top" }, el("h2", { text: t("readyReply") }), copyBtn),
             el("div", { class: "chips", role: "group", "aria-label": t("replyIn") }, el("span", { class: "lbl", text: t("replyIn") + ":" }), ["en", "hi", "hl"].map(l => el("button", {
               type: "button", "aria-pressed": String(l === lang), lang: l === "hi" ? "hi" : l === "hl" ? "hi-Latn" : "en",
               onclick: () => { S.replyLang = l; renderDesk(); },
@@ -421,7 +422,7 @@
     if (!autoDone(r)) {
       const main = el("button", { class: `btn btn--main s-${s}`, type: "button", id: "main", onclick: mainStep },
         svg(s === "done" ? ICON.back : ICON.done, 20, 2.2), t("main_" + s));
-      actions = el("div", { class: "actions" }, main, copyBtn,
+      actions = el("div", { class: "actions" }, main,
         s !== "done" ? el("button", { class: "btn", type: "button", onclick: openPass }, svg(ICON.hand, 18), t("passOn")) : null,
         nextButton());
     }
