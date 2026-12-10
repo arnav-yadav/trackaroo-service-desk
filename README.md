@@ -6,6 +6,10 @@
 - **The brief:** [BRIEF.md](BRIEF.md). The starter kit's README is now [docs/STARTER_KIT.md](docs/STARTER_KIT.md).
 - **Why it is built this way:** [DECISIONS.md](DECISIONS.md), one page. The full experiment log is [docs/EXPERIMENTS.md](docs/EXPERIMENTS.md), and the threat model is [docs/SECURITY.md](docs/SECURITY.md).
 
+<p><img src="docs/demo.gif" width="377" alt="The cockpit's panel for one customer: the time they asked for is full, a ready reply in Hinglish types out, and the advisor copies it."></p>
+
+One customer in the cockpit: what they need, and the reply ready to paste.
+
 ## Results
 The headline numbers are in [results.json](results.json). They come from the **20 held-out threads**, which we set aside before any tuning. They are taken from the **worse of two final runs** on all 60 threads, scored by the kit's unmodified `score.py --tools`. Both runs made live model calls (0 cached answers), used `gemini-3.5-flash-lite` and ran the mock tools at their default 15% failure rate.
 
