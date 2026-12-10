@@ -738,7 +738,17 @@
     ];
     return () => { pins.forEach((t) => t.kill()); storyAt(4); };
   });
-  mm.add("(max-width: 1023px)", () => { storyAt(4); const o = langIO(); return () => o && o.disconnect(); });
+  /* phones and tablets: no pinning; §03's cards and §05's steps advance as their block scrolls past */
+  const walk = (trigger, n, at, start = "top 75%", end = "bottom 45%") => ST.create({
+    trigger, start, end, onUpdate: (self) => at(Math.min(n - 1, Math.floor(self.progress * n * .999))),
+    onLeaveBack: () => at(0), onLeave: () => at(n - 1),
+  });
+  mm.add("(max-width: 1023px)", () => {
+    pick(DIDS[0]); storyAt(0);
+    const ts = [walk($("#deck"), DIDS.length, (i) => pick(DIDS[i]), "top 70%", "bottom 35%"), walk($("#story-grid"), 5, storyAt)];
+    const o = langIO();
+    return () => { ts.forEach((t) => t.kill()); o && o.disconnect(); storyAt(4); };
+  });
   /* pinning adds height above the later sections: re-measure their lines */
   ST.addEventListener("refresh", redraw);
 })();
