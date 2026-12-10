@@ -769,3 +769,14 @@ h1.split .w { transition-delay: calc(150ms + var(--wi) * 70ms); }
   .dcard:not([data-pos="0"]) > * { opacity: 0; }
   .dcard[data-pos="past"]::after { content: none; }
 }
+
+/* ---------- the service ruler (desktop, mouse): ticks on the right edge that swell where you are ---------- */
+html.has-ruler { scrollbar-width: none; }
+html.has-ruler::-webkit-scrollbar, html.has-ruler body::-webkit-scrollbar { width: 0; height: 0; display: none; }
+.ruler__cv { position: fixed; top: 0; right: 0; width: 56px; z-index: 90; pointer-events: none; }
+.ruler__hit { position: fixed; top: 0; bottom: 0; right: 0; width: 22px; z-index: 91; cursor: pointer; touch-action: none; }
+html.ruler-grab, html.ruler-grab * { cursor: grabbing !important; user-select: none; }
+.ruler__tip { position: fixed; right: 50px; z-index: 92; translate: 0 -50%; padding: 6px 10px; border-radius: 999px; background: var(--ink); color: var(--paper);
+  font: 500 11.5px/1 var(--mono); letter-spacing: .05em; white-space: nowrap; pointer-events: none; opacity: 0; transform: translateX(6px); transition: opacity .18s, transform .18s var(--ease); }
+.ruler__tip.on { opacity: 1; transform: none; }
+@media (prefers-reduced-motion: reduce) { .ruler__tip { transition: none; } }

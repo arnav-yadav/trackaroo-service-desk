@@ -691,6 +691,86 @@
   if (reduce || !("IntersectionObserver" in window)) fm.classList.add("is-in");
   else new IntersectionObserver((es, o) => { for (const e of es) if (e.isIntersecting) { fm.classList.add("is-in"); o.disconnect(); } }, { threshold: .25 }).observe(fm);
 
+  /* ---------- the service ruler: a tick ruler on the right edge (desktop, mouse). Where you are, the ticks swell
+     out in a bell curve; the swell grows while you scroll and settles when you stop. Section starts are longer
+     ticks with their names on hover; click or drag to move through the page. ---------- */
+  if (matchMedia("(min-width: 1024px) and (pointer: fine)").matches) (() => {
+    const W = 56, HIT = 22, GAP = 7, SIGMA = 64;
+    const cv = el("canvas", { class: "ruler__cv", "aria-hidden": "true" });
+    const hit = el("div", { class: "ruler__hit", "aria-hidden": "true" });
+    const tip = el("div", { class: "ruler__tip", "aria-hidden": "true" });
+    document.body.append(cv, hit, tip);
+    document.documentElement.classList.add("has-ruler");
+    const ctx = cv.getContext("2d");
+    let H = 0, dpr = 1, marks = [], pos = 0, amp = .3, lastY = scrollY, lastMove = 0, raf = 0, hoverY = null, drag = false;
+    const max = () => Math.max(1, document.documentElement.scrollHeight - innerHeight);
+    const label = (sec) => {
+      const e = sec.querySelector(".eyebrow");
+      if (sec.classList.contains("hero")) return "Top";
+      return (e ? e.textContent : (sec.querySelector("h2") || {}).textContent || "").replace(/\s+/g, " ").trim();
+    };
+    function measure() {
+      dpr = Math.min(2, devicePixelRatio || 1); H = innerHeight;
+      cv.width = W * dpr; cv.height = H * dpr; cv.style.height = H + "px";
+      const m = max();
+      marks = $$("main > section, main section.sec, .close").filter((x, i, a) => a.indexOf(x) === i)
+        .map((x) => ({ y: Math.min(1, Math.max(0, (x.getBoundingClientRect().top + scrollY - 70) / m)) * H, name: label(x) }))
+        .filter((k) => k.name).sort((a, b) => a.y - b.y);
+    }
+    const dark = () => nav.classList.contains("is-dark");
+    function draw() {
+      raf = 0;
+      const target = 4 + (scrollY / max()) * (H - 8), moving = performance.now() - lastMove < 420;
+      pos += (target - pos) * (reduce ? 1 : .22);
+      amp += ((moving || drag ? 1 : .32) - amp) * (reduce ? 1 : .12);
+      const ink = dark() ? "244,241,237" : "23,25,31";
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, W, H);
+      /* the soft swell behind the ticks */
+      ctx.save(); ctx.translate(W, pos); ctx.scale(1, 2.4);
+      const g = ctx.createRadialGradient(0, 0, 0, 0, 0, W - 2);
+      g.addColorStop(0, `rgba(86,201,162,${.24 * amp})`); g.addColorStop(1, "rgba(86,201,162,0)");
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, W - 2, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+      const bump = (y) => Math.exp(-(((y - pos) / SIGMA) ** 2));
+      for (let y = 4; y < H; y += GAP) {
+        const b = bump(y), len = 5 + b * 26 * amp;
+        ctx.strokeStyle = `rgba(${ink},${.18 + b * .5})`; ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.moveTo(W - 3, y + .5); ctx.lineTo(W - 3 - len, y + .5); ctx.stroke();
+      }
+      for (const k of marks) {
+        const b = bump(k.y), len = 11 + b * 26 * amp, near = hoverY !== null && Math.abs(hoverY - k.y) < 12;
+        ctx.strokeStyle = near ? "#00a37a" : `rgba(${ink},${.45 + b * .4})`; ctx.lineWidth = near ? 2.5 : 1.6;
+        ctx.beginPath(); ctx.moveTo(W - 3, k.y + .5); ctx.lineTo(W - 3 - len, k.y + .5); ctx.stroke();
+      }
+      /* the needle */
+      const nl = 14 + 26 * amp;
+      ctx.strokeStyle = "#00a37a"; ctx.lineWidth = 2.5; ctx.lineCap = "round";
+      ctx.beginPath(); ctx.moveTo(W - 3, pos); ctx.lineTo(W - 3 - nl, pos); ctx.stroke(); ctx.lineCap = "butt";
+      ctx.fillStyle = "#00a37a"; ctx.beginPath(); ctx.arc(W - 3 - nl - 3, pos, 3, 0, Math.PI * 2); ctx.fill();
+      if (Math.abs(target - pos) > .3 || Math.abs(amp - (moving || drag ? 1 : .32)) > .01 || moving) raf = requestAnimationFrame(draw);
+    }
+    const kick = () => { if (!raf) raf = requestAnimationFrame(draw); };
+    addEventListener("scroll", () => { if (Math.abs(scrollY - lastY) > 0) lastMove = performance.now(); lastY = scrollY; kick(); }, { passive: true });
+    const go = (y) => {
+      const top = Math.max(0, Math.min(1, y / H)) * max(), L = window.__deskLenis;
+      L ? L.scrollTo(top, { immediate: drag }) : scrollTo({ top, behavior: drag || reduce ? "auto" : "smooth" });
+    };
+    const showTip = (y) => {
+      const k = marks.find((m) => Math.abs(m.y - y) < 12);
+      hoverY = y;
+      if (k) { tip.textContent = k.name; tip.style.top = k.y + "px"; tip.classList.add("on"); } else tip.classList.remove("on");
+      kick();
+    };
+    hit.addEventListener("pointermove", (e) => { showTip(e.clientY); if (drag) go(e.clientY); });
+    hit.addEventListener("pointerleave", () => { if (!drag) { hoverY = null; tip.classList.remove("on"); kick(); } });
+    hit.addEventListener("pointerdown", (e) => { drag = true; hit.setPointerCapture(e.pointerId); document.documentElement.classList.add("ruler-grab"); const k = marks.find((m) => Math.abs(m.y - e.clientY) < 12); go(k ? k.y : e.clientY); lastMove = performance.now(); kick(); });
+    const end = () => { drag = false; document.documentElement.classList.remove("ruler-grab"); kick(); };
+    hit.addEventListener("pointerup", end); hit.addEventListener("pointercancel", end);
+    let rz; addEventListener("resize", () => { clearTimeout(rz); rz = setTimeout(() => { measure(); kick(); }, 120); });
+    window.ScrollTrigger && window.ScrollTrigger.addEventListener("refresh", () => { measure(); kick(); });
+    document.fonts && document.fonts.ready.then(() => { measure(); kick(); });
+    measure(); pos = 4 + (scrollY / max()) * (H - 8); kick();
+  })();
+
   const gsap = window.gsap, ST = window.ScrollTrigger;
   /* below desktop, the thread in the middle of the screen is the one shown */
   const langIO = () => {
@@ -703,6 +783,7 @@
   /* smooth scrolling, driven by GSAP's clock so the pinned sections stay in step */
   if (window.Lenis) {
     const lenis = new window.Lenis({ lerp: .11, smoothWheel: true, anchors: { offset: -72 } });
+    window.__deskLenis = lenis;   /* the scroll ruler scrolls through it */
     lenis.on("scroll", ST.update);
     gsap.ticker.add((t) => lenis.raf(t * 1000));
     gsap.ticker.lagSmoothing(0);
